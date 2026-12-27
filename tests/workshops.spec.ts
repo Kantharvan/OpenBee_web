@@ -1113,3 +1113,24 @@ for (const [theme, iso, range, weekday, overnight] of [
     },
   );
 }
+
+test("workshop list waits for access before showing a restriction", async ({ page }) => {
+  await setup(page, "student", false);
+  let resume!: () => void;
+  const blocked = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/api/v1/features", async route => {
+    await blocked;
+    await route.fallback();
+  });
+  const pending = page.waitForRequest("**/api/v1/features");
+  await page.goto("/workshops");
+  await pending;
+  const unavailable = page.getByText("Workshop discovery is unavailable for this account.");
+  try {
+    await expect(page.locator("main").getByText("Loading…")).toBeVisible();
+    await expect(unavailable).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(unavailable).toBeVisible();
+});

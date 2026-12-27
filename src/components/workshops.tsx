@@ -65,7 +65,7 @@ export function WorkshopPage({
       >
         {invite && !user ? (
           <Invite w={invite} />
-        ) : isLoading ? (
+        ) : isLoading || (!id && !resolved) ? (
           <p>Loading…</p>
         ) : id ? (
           <Detail id={id} />
