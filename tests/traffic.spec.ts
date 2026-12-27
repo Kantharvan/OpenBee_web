@@ -83,3 +83,8 @@ test("SMS autofill keeps phone out of URLs and sends only the four digits and ph
   await expect(page.locator(".google-signin")).toHaveCount(1);
   expect(await page.evaluate(()=>sessionStorage.getItem("openbee.pendingPhone"))).toBeNull();
 });
+
+test("production uses the protected API even with stale environment values", () => {
+  expect(apiEndpoint("http://localhost:4000/api/v1", "production")).toBe("https://api.openbee.in/api/v1");
+  expect(apiEndpoint("https://oqupy-dev.up.railway.app/api/v1/", "preview")).toBe("https://oqupy-dev.up.railway.app/api/v1");
+});
