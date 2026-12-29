@@ -110,17 +110,28 @@ test("free workshop with real registration, reschedule and arrival", async ({
     await guest.reload();
     await expect(login).toBeVisible();
     await click(attendee, "Register");
-    await attendee.getByRole("checkbox", { name: /Share my WhatsApp/ }).check();
-    await attendee
-      .getByLabel("WhatsApp number", { exact: true })
-      .fill("9876543210");
+    const mobileField = attendee.getByLabel('Mobile number (optional)', { exact: true });
+    await expect(mobileField.or(attendee.getByRole('checkbox', { name: /Share my WhatsApp/ }))).toBeVisible();
+    const supportsMobile = await mobileField.isVisible();
+    if (supportsMobile) {
+      await mobileField.fill('9876543210');
+      await attendee.getByRole('checkbox', { name: /Send me WhatsApp/ }).click();
+    } else {
+      await attendee.getByRole("checkbox", { name: /Share my WhatsApp/ }).check();
+      await attendee
+        .getByLabel("WhatsApp number", { exact: true })
+        .fill("9876543210");
+    }
     await click(attendee, "Confirm registration");
     await expect(
       attendee.getByText("Your workshop pass", { exact: true }),
     ).toBeVisible();
     await click(page, "Refresh roster");
     await expect(page.getByText(/919876543210/)).toBeVisible();
-    await click(page, "Edit workshop");
+    if (supportsMobile) {
+      await expect(page.getByText(/Opted in to future workshop updates/)).toBeVisible();
+    }
+    await click(page, 'Edit workshop');
     await page
       .getByLabel("Date (")
       .fill(new Date(Date.parse(ist) + 60000).toISOString().slice(0, 10));

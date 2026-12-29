@@ -248,6 +248,9 @@ export function HostTools({
         >
           <strong>{s.student.name}</strong>
           <p>{s.student.email || "No email"}</p>
+          {s.mobile && (
+            <p>Phone · {s.mobile} · {s.futureWhatsapp ? "Opted in to future workshop updates on WhatsApp" : "Calls for this workshop only"}</p>
+          )}
           {s.whatsapp && <p>WhatsApp · {s.whatsapp} · Workshop updates only</p>}
           <p className="text-sm">
             {s.checkedInAt

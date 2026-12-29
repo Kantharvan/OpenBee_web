@@ -55,7 +55,7 @@ const pages = {
       ],
       [
         "Registering and checking in",
-        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. If you choose to share a WhatsApp number for a workshop, the host receives it for that workshop. This does not sign you up for marketing or a group.",
+        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Withdrawing removes the number from that registration.",
       ],
       [
         "Studio requests",

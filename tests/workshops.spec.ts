@@ -4,7 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
-    writes: [] as string[], tools:false, checked:false, contact:undefined as unknown,
+    writes: [] as string[], tools:false, mobileContact:false, checked:false, contact:undefined as unknown,
     joined: false,
     startsAt: "2035-01-10T11:30:00Z",
     passEnabled: false,
@@ -104,6 +104,7 @@ async function setup(page: Page, role = "student", enabled = true) {
       const item = {
         poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
+        mobileContactAllowed:state.mobileContact,
         contactAllowed:state.tools && role==='student',
         publicLink: state.publicLink,
         id,
@@ -755,6 +756,36 @@ test("existing host screens hide new actions by default", async ({ page }) => {
   for (const name of ["Scan QR pass", "Check in Asha", "Edit workshop"])
     await expect(page.getByRole("button", { name })).toHaveCount(0);
 });
+for (const choice of ['skip', 'phone', 'updates'] as const) {
+  test('registration contact choice: ' + choice, async ({ page }) => {
+    const state = await setup(page);
+    state.tools = state.mobileContact = true;
+    await page.goto(detail);
+    await click(page, 'Register');
+    const field = page.getByLabel('Mobile number (optional)', { exact: true });
+    const toggle = page.getByRole(mobile ? 'switch' : 'checkbox', { name: /Send me WhatsApp/ });
+    await expect(toggle).not.toBeChecked();
+    if (choice !== 'skip') {
+      await toggle.click();
+      await click(page, 'Confirm registration');
+      await expect(page.getByText(/Enter a 10-digit Indian mobile/)).toBeVisible();
+      expect(state.writes).toEqual([]);
+      await field.fill('123');
+      await click(page, 'Confirm registration');
+      expect(state.writes).toEqual([]);
+      await field.fill('');
+      await expect(toggle).not.toBeChecked();
+      await field.fill('+91 98765 43210');
+      if (choice === 'updates') await toggle.click();
+    }
+    await click(page, 'Confirm registration');
+    await expect(page.getByText(/Registration confirmed/)).toBeVisible();
+    expect(state.contact).toEqual(choice === 'skip' ? undefined : {
+      mobile: '+919876543210', futureWhatsapp: choice === 'updates',
+    });
+  });
+}
+
 test("contact sharing is optional and needs a valid number", async ({
   page,
 }) => {
