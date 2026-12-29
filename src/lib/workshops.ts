@@ -6,6 +6,7 @@ export type Workshop = {
   attendance?:boolean;
   editRevision?:number;
   contactAllowed?:boolean;
+  mobileContactAllowed?: boolean;
   pass?: { name: string; code: string; qr: string };
   publicLink?: boolean;
   testPayment?: boolean;
@@ -41,6 +42,8 @@ export type Seat = {
   attendanceId?:string;
   checkedInAt?:string|null;
   whatsapp?:string|null;
+  mobile?: string;
+  futureWhatsapp?: boolean;
   joinedAt: string;
   student: { name: string; email: string | null };
 };
@@ -255,9 +258,17 @@ export function useWorkshop(request: Transport, id: string) {
   function clearContact(){setPhone('');allow(false)}
   async function confirm() {
     if (!review || lock.current) return;
-    const share = review==='join' && w?.contactAllowed && consent;
-    if(share && !/^[6-9]\d{9}$/.test(phone.trim())){say('Enter a 10-digit Indian WhatsApp number or turn off sharing.');return;}
-    const contact=share?{whatsapp:'+91'+phone.trim(),consent:true}:undefined;
+    const enabled = review === 'join' && w?.contactAllowed;
+    const current = enabled && w?.mobileContactAllowed;
+    const number = phone.trim().replace(/[ -]/g, '').replace(/^\+91/, '');
+    const sharing = enabled && (consent || (current && phone.trim().length > 0));
+    if (sharing && !/^[6-9]\d{9}$/.test(number)) {
+      say(current ? 'Enter a 10-digit Indian mobile number or clear the field and turn off WhatsApp.' : 'Enter a 10-digit Indian WhatsApp number or turn off sharing.');
+      return;
+    }
+    const contact = !sharing ? undefined : current
+      ? { mobile: '+91' + number, futureWhatsapp: consent }
+      : { whatsapp: '+91' + number, consent: true };
     lock.current = true;
     setBusy(true);
     try {
@@ -373,7 +384,7 @@ export function useHostTools(
   const count = rows.filter((s) => s.checkedInAt).length;
   const needle = query.trim().toLowerCase();
   const filtered = rows.filter((s) =>
-    [s.student.name, s.student.email, s.whatsapp].some((v) =>
+    [s.student.name, s.student.email, s.mobile, s.whatsapp].some((v) =>
       v?.toLowerCase().includes(needle),
     ),
   );

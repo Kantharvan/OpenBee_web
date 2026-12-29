@@ -624,7 +624,41 @@ function Detail({ id }: { id: string }) {
           <Link className="underline" href="/privacy" target="_blank" rel="noopener">Privacy</Link>{" · "}
           <Link className="underline" href="/cancellation" target="_blank" rel="noopener">Cancellations</Link>
         </p>
-        {w.contactAllowed && (
+        {w.contactAllowed && w.mobileContactAllowed && (
+          <div className="space-y-3 border-t border-border pt-3 text-sm">
+            <label className="block">
+              Mobile number (optional)
+              <input
+                type="tel"
+                autoComplete="off"
+                disabled={busy}
+                className={t.inputField + " mt-1 w-full"}
+                placeholder="+91  ·  10-digit Indian number"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (!e.target.value.trim()) allow(false);
+                  say("");
+                }}
+              />
+            </label>
+            <p>The host can call you about this workshop if you add a number.</p>
+            <label className="flex gap-3 items-center">
+              <input
+                className="size-5 shrink-0 accent-brand"
+                type="checkbox"
+                disabled={busy}
+                checked={consent}
+                onChange={(e) => {
+                  allow(e.target.checked);
+                  say("");
+                }}
+              />
+              Send me WhatsApp updates about future workshops from this host
+            </label>
+          </div>
+        )}
+        {w.contactAllowed && !w.mobileContactAllowed && (
           <>
             <label className="flex gap-3 items-center border-t border-border pt-3 text-sm">
               <input

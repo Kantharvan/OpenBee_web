@@ -26,7 +26,7 @@ const featureNames: Record<string, string> = {
   workshops: "Workshops",
   workshop_attendance:"Workshop attendance",
   workshop_editing:"Workshop editing",
-  workshop_contacts:"Workshop WhatsApp",
+  workshop_contacts:"Workshop contacts",
   workshop_passes: "Workshop passes",
   workshop_emails: "Workshop emails",
   workshop_reminders: "Workshop reminders",
