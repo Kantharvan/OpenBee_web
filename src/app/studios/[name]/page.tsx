@@ -77,7 +77,6 @@ function StudioDetail() {
                     className="mt-3 inline-flex min-h-11 items-center gap-2 text-brand-soft underline underline-offset-4"
                   >
                     Open in Google Maps
-                    <span aria-hidden="true">↗</span>
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 )}

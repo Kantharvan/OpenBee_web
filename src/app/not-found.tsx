@@ -12,7 +12,7 @@ export default function NotFound() {
             This page isn’t here. There are still plenty of places to explore.
           </p>
           <Link href="/studios" className="button-primary">
-            Explore studios ↗
+            Explore studios
           </Link>
         </section>
       </main>

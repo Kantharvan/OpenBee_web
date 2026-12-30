@@ -1,5 +1,7 @@
 "use client";
 
+import {ReturnCard} from "@/components/workshop-extras";
+import {updateUserProfile} from "@/lib/api/users";
 import { InfoLinks } from "@/components/ui/info-links";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +14,9 @@ import { t } from "@/styles/tokens";
 import { sendOTP, googleAuth } from "@/lib/api/auth";
 import { useAuth } from "@/context/AuthContext";
 
+function rememberWorkshop(path:string){
+  try{sessionStorage.setItem("openbee.join."+path.split("/")[2],String(Date.now()+600000))}catch{}
+}
 function LoginContent() {
   const next = studioReturnPath(useSearchParams().get("next"));
   const [phone, setPhone] = useState("");
@@ -60,6 +65,20 @@ function LoginContent() {
       const { user, isNewUser } = await googleAuth(
         credentialResponse.credential,
       );
+      if(next?.startsWith("/workshops/")){
+        rememberWorkshop(next);
+        const name=user.name?.trim();
+        if(!user.role && name && name!=="User" && name.length<=100){
+          try{
+            const profile=await updateUserProfile(user.id,{role:"student",name});
+            if(profile.id===user.id && profile.role==="student"){
+              setUser(profile);
+              router.replace(next);
+              return;
+            }
+          }catch{ /* Manual onboarding remains available. */ }
+        }
+      }
       setUser(user);
       if (isNewUser || !user.role) {
         router.push(
@@ -90,6 +109,7 @@ function LoginContent() {
           : "Sign in to book spaces and manage your sessions."
       }
     >
+      {next?.startsWith("/workshops/")&&<ReturnCard path={next}/>}
       {otpLogin && (
       <form onSubmit={handleSendOTP} className="flex flex-col gap-4">
         <div

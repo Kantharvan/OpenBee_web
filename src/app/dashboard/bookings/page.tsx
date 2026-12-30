@@ -112,7 +112,7 @@ function BookingsContent() {
         action={
           !owner && (
             <Link href="/studios" className="button-primary">
-              Book another space ↗
+              Book another space
             </Link>
           )
         }

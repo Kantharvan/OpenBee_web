@@ -81,7 +81,7 @@ export default function DashboardOverviewPage() {
             className="button-primary"
             href={owner ? "/dashboard/studios" : "/studios"}
           >
-            {owner ? "Manage my studios" : "Find a space"} ↗
+            {owner ? "Manage my studios" : "Find a space"}
           </Link>
         }
       />
@@ -95,12 +95,12 @@ export default function DashboardOverviewPage() {
             <Link href="/dashboard/bookings" className="metric-card">
               <p>UPCOMING SESSIONS</p>
               <strong>{loading ? "—" : upcoming}</strong>
-              <span>Confirmed and on your calendar ↗</span>
+              <span>Confirmed and on your calendar</span>
             </Link>
             <Link href="/dashboard/bookings" className="metric-card">
               <p>AWAITING APPROVAL</p>
               <strong>{loading ? "—" : pending}</strong>
-              <span>Requests still in progress ↗</span>
+              <span>Requests still in progress</span>
             </Link>
             <div className="metric-card">
               <p>{owner ? "CONFIRMED BOOKING VALUE" : "RECENT BOOKINGS"}</p>

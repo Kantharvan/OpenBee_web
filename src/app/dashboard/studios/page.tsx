@@ -73,7 +73,7 @@ export default function DashboardStudiosPage() {
               className="button-primary"
               onClick={() => setShowForm((v) => !v)}
             >
-              {showForm ? "Cancel" : "Add a studio ↗"}
+              {showForm ? "Cancel" : "Add a studio"}
             </button>
           )
         }

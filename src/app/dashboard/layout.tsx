@@ -92,7 +92,7 @@ export default function DashboardLayout({
             <div className="workspace-help">
               <p>Find your next space.</p>
               <Link href="/studios" className="text-brand">
-                Explore studios ↗
+                Explore studios
               </Link>
             </div>
             <button

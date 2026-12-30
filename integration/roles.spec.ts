@@ -171,7 +171,7 @@ test("owner creates a private pending listing, admin publishes it, hours and blo
   const name = `Review studio ${owner.user.id}`;
   try {
     await owner.page.goto("/dashboard/studios");
-    await owner.page.getByRole("button", { name: "Add a studio ↗" }).click();
+    await owner.page.getByRole("button", { name: "Add a studio" }).click();
     await owner.page.getByLabel("Studio name", { exact: true }).fill(name);
     await owner.page
       .getByLabel("Location", { exact: true })

@@ -125,3 +125,15 @@ The private ticket requires a confirmed attendee with a pass returned by the API
 Share workshop copies the public URL without query parameters, fragments or ticket details. If clipboard access fails, the selectable URL appears instead. A visible ticket rechecks the workshop when the browser tab becomes visible online, except during review or submission. Students can also reload the page. Withdrawal still requires confirmation.
 
 The invitation, confirmation sheet and pass show a single day/month tile with weekday, duration and the start–end range in IST. The end time is derived from the workshop duration. Ranges crossing noon or midnight show both AM and PM. Overnight workshops explicitly indicate the next day. Calendar links retain the full dates.
+
+### Workshop-first discovery and self-service
+
+Deploy the companion API migration and endpoints first. No new switch is required. Existing host, workshop, public invitation, contact, email, payment and pass permissions still apply. Discover promotes an upcoming open workshop with room before full workshops, excludes test payments and loads one detailed poster. The directory remains available separately. Studio search and community links continue to work independently.
+
+Hosts may include an optional public guide when creating an event. It includes an instructor bio, opt-in Google photo, Instagram handle, preparation notes, prerequisites and FAQ. A Google user entering via a workshop with a usable name and no role can complete a participant profile without a separate name form. Existing roles are preserved. Signing in returns to review only for eligible free workshops. Registration always needs a separate confirmation.
+
+An attendee can request their own pass email, save the private QR offline, update contact choices or remove their number without withdrawing. Saved images do not update. Check-in still validates current attendance on the server. The resend endpoint queues at most three resends per recipient in 24 hours with a minute between confirmation requests for a workshop. It does not schedule reminders.
+
+Use explicit button shapes, underlined text and accent colors for actions. Do not append decorative diagonal arrows to links.
+
+The web sign-in page keeps a validated workshop return path and shows a browser handoff for Instagram and Facebook. Losing browser storage falls back to opening the invite manually. PDF or print access is not needed for the PNG download.

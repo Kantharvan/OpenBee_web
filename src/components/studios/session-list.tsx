@@ -74,6 +74,7 @@ export function SessionList({
     "/community/sessions?" + params,
     retry,
   );
+  if(weekend && data?.total===0)return null;
   const href = (n: number) =>
     "/studios?" +
     new URLSearchParams({ view: "sessions", search, page: String(n) });

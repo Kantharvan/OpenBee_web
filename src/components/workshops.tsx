@@ -1,4 +1,6 @@
 "use client";
+import {GuideForm,Prepare,PassTools} from "./workshop-extras";
+import {guidePayload,type Guide} from "@/lib/workshops";
 import { InfoLinks } from "@/components/ui/info-links";
 import { Cover, Schedule, WorkshopTime, hints, presets, Availability } from '@/components/workshop-design';
 import { HostTools } from './workshop-host';
@@ -41,7 +43,7 @@ export function WorkshopLink({ personal = false }: { personal?: boolean }) {
       href="/workshops"
       className="block mx-auto text-center py-3 text-brand font-semibold"
     >
-      {personal ? "My workshops" : "Explore workshops"} ↗
+      {personal ? "My workshops" : "Explore workshops"}
     </Link>
   ) : null;
 }
@@ -146,7 +148,7 @@ function Cards({ title, rows }: { title: string; rows: Workshop[] }) {
           className="surface-card block p-5 space-y-2"
         >
           <p className={t.brandText}>{when(w.startsAt)}</p>
-          <h3 className="text-2xl font-semibold">{w.title} ↗</h3>
+          <h3 className="text-2xl font-semibold underline decoration-brand/60 underline-offset-4">{w.title}</h3>
           <p>
             {w.venue} · {w.testPayment ? "Test · " : ""}
             {price(w.fee)}
@@ -187,6 +189,7 @@ function Create() {
   const [request, reserve] = useState<WorkshopRequest>();
   const studios = useStudioSearch<Studio>(apiRequest, mode === "new");
   const [d, set] = useState(blank);
+  const [guide,setGuide]=useState<Guide>({});
   const [busy, wait] = useState(false);
   const [error, say] = useState("");
   const [unknown, check] = useState(false);
@@ -199,7 +202,7 @@ function Create() {
     try {
       if (!paidHosting && Number(d.fee) > 0)
         throw Error("Paid hosting unavailable. Reset the fee to zero.");
-      body = payload(d, mode === "new");
+      body = {...payload(d, mode === "new"),...guidePayload(guide)};
       if (mode === "new") {
         if (!studio) throw Error("Choose a studio.");
         reserve(body);
@@ -342,6 +345,7 @@ function Create() {
         {chips("category")}
         {field("level")}
         {field("description")}
+        <GuideForm guide={guide} set={setGuide}/>
         {heading("02", "Where & when")}
         <div className="flex gap-2 flex-wrap">
           {[
@@ -574,6 +578,15 @@ function Detail({ id }: { id: string }) {
     return () => document.removeEventListener("visibilitychange", refreshOnReturn);
   }, [ticket, review, busy, reload]);
   const canJoin = w && user?.role && options(w, workshops).includes("join");
+  useEffect(()=>{
+    if (!w || !user?.role || !accessResolved) return;
+    try{
+      const key="openbee.join."+id;
+      const expires=Number(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      if(expires>Date.now() && canJoin) setReview("join");
+    }catch{ /* Storage is optional. The manual review action stays available. */ }
+  },[w,user,accessResolved,canJoin,id,setReview]);
   function backToInvite() {
     if (busy) return;
     clearContact();
@@ -740,7 +753,7 @@ function Detail({ id }: { id: string }) {
           ) : (
             <>
               {w.poster && <Poster data={w.poster} />}
-              <Cover {...w} />
+              <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
               <Schedule w={w} />
               {!canJoin && (
                 <div className="border-t border-border pt-4">
@@ -852,12 +865,14 @@ function Detail({ id }: { id: string }) {
                 </Link>
               </p>
             )}
+          {w.joined && (ticket||w.preferences)&&<PassTools w={w}/>}
           <section className="space-y-2">
             <h2 className="text-xl font-semibold">About the workshop</h2>
             <p className="whitespace-pre-wrap text-text-secondary">
               {w.description}
             </p>
           </section>
+          <Prepare w={w}/>
           {w.publicLink ? (
             <ShareInvite w={w} />
           ) : (
@@ -950,7 +965,7 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open Razorpay test checkout ↗
+          Open Razorpay test checkout
         </a>
       )}
       {panel.choices.map((c) => (
@@ -1010,7 +1025,7 @@ function Invite({ w }: { w: Workshop }) {
   return (
     <article className="space-y-5">
       {w.poster && <Poster data={w.poster} />}
-      <Cover {...w} />
+      <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
       <Schedule w={w} />
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">About the workshop</h2>
@@ -1018,6 +1033,7 @@ function Invite({ w }: { w: Workshop }) {
           {w.description}
         </p>
       </section>
+      <Prepare w={w}/>
       <ShareInvite w={w} />
       <footer className="workshop-dock flex-wrap">
         <div>

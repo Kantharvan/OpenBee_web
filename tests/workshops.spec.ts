@@ -4,6 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
+    recovery:false,
     writes: [] as string[], tools:false, mobileContact:false, checked:false, contact:undefined as unknown,
     joined: false,
     startsAt: "2035-01-10T11:30:00Z",
@@ -101,7 +102,13 @@ async function setup(page: Page, role = "student", enabled = true) {
         state.publication=route.request().postDataJSON();
         state.writes.push('edit');return send({revision:1});
       }
+      if(path.endsWith('/resend')){state.writes.push('resend');return send({queued:true},201);}
+      if(path.endsWith('/contact')){
+        expect(route.request().postDataJSON()).toEqual({remove:true});
+        state.writes.push('remove');return send({updated:true});
+      }
       const item = {
+        ...(state.recovery?{guide:{bio:'Dance instructor',bring:'Water bottle',instagram:'openbee_'},resendAllowed:true,preferences:{mobile:'+919123456789',editable:true,futureWhatsapp:true}}:{}),
         poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
         mobileContactAllowed:state.mobileContact,
@@ -1164,4 +1171,84 @@ test("workshop list waits for access before showing a restriction", async ({ pag
     resume();
   }
   await expect(unavailable).toBeVisible();
+});
+
+test("workshop Google signup brings a named attendee back to review without reserving", async ({
+  page,
+}) => {
+  const state = await setup(page, "");
+  state.publicLink = true;
+  const user = {
+    id: "new-member",
+    name: "Asha",
+    role: null,
+    email: "asha@example.test",
+    phone: null,
+  };
+  await page.route("https://accounts.google.com/gsi/client*", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google={accounts:{id:{initialize(options){window.gsiOptions=options},renderButton(parent){const b=document.createElement('button');b.textContent='Choose test account';b.onclick=()=>window.gsiOptions.callback({credential:'test'});parent.appendChild(b)},cancel(){}}}};`,
+    }),
+  );
+  await page.route("**/auth/google", (route) =>
+    route.fulfill({
+      json: {
+        user,
+        accessToken: "test",
+        refreshToken: "test",
+        isNewUser: true,
+      },
+    }),
+  );
+  await page.route("**/users/new-member", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      name: "Asha",
+      role: "student",
+    });
+    return route.fulfill({ json: { ...user, role: "student" } });
+  });
+  await page.goto(detail);
+  if (!mobile)
+    await page.getByRole("link", { name: "Sign in to register" }).click();
+  await expect(page.getByText("Jazz basics").first()).toBeVisible();
+  await click(page, "Choose test account");
+  await expect(
+    page.getByRole("button", { name: "Confirm registration" }),
+  ).toBeVisible();
+  await click(page, "Go back");
+  expect(state.writes).toEqual([]);
+});
+
+test("attendee can recover the pass and remove contact without dropping the seat", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.passEnabled = state.joined = state.recovery = true;
+  await page.goto(detail);
+  await expect(page.getByText("Save QR offline")).toBeVisible();
+  await click(page, "Resend pass");
+  await expect(page.getByText(/Pass email queued/)).toBeVisible();
+  await page.getByText("Contact preferences", { exact: true }).click();
+  await click(page, "Remove number and consent");
+  await expect(page.getByText(/Contact removed/)).toBeVisible();
+  expect(state.writes).toEqual(["resend", "remove"]);
+  expect(state.joined).toBe(true);
+});
+test("home spotlights the next workshop and links to preparation notes", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.recovery = true;
+  await page.route("**/studios?*", (route) =>
+    route.fulfill({ json: { data: [], total: 0 } }),
+  );
+  await page.goto(mobile ? "/" : "/studios");
+  await page
+    .getByText(/View workshop/)
+    .first()
+    .click();
+  await expect(page.getByText(/Water bottle/)).toBeVisible();
+  await expect(page.getByText(/View venue on map/)).toBeVisible();
+  expect(state.writes).toEqual([]);
 });

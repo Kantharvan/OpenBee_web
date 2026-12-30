@@ -100,7 +100,6 @@ export function SiteHeader({ location, hideTabs = false }: { location?: string; 
             }
           >
             {user ? (workshop ? "Workshops" : "My workspace") : "Sign in"}
-            <span aria-hidden="true"> ↗</span>
           </Link>
         </nav>
       </header>
