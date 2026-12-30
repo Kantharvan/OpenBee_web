@@ -59,3 +59,7 @@ A release normally needs green automated checks and targeted review of changed U
 - Corrected backend `start:prod` was used to serve the integration API successfully.
 
 Local versions were Node 26.5.1, PostgreSQL 18.4 and Redis 8.10.0. CI remains the compatibility check for Node 22/PostgreSQL 16/Redis 7. No production/provider verification was performed. Jest still uses `--forceExit`; provider delivery, notification lifecycle wiring and the other documented launch follow-ups remain open.
+
+### Empty studio inventory
+
+When the public catalogue reports zero studios, smoke verifies the empty response and emits a warning about unavailable booking coverage. A positive total with missing rows still fails. Keep the populated booking journey covered by the disposable integration suite.
