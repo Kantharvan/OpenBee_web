@@ -9,7 +9,6 @@ import {
   type Guide,
   type Workshop,
   guideFields,
-  directions,
   price,
   when,
   usePassTools,
@@ -51,7 +50,7 @@ export function GuideForm({
     </details>
   );
 }
-function Instructor({ w }: { w: Workshop }) {
+export function Instructor({ w }: { w: Workshop }) {
   const handle = w.guide?.instagram;
   return (
     <div className="flex items-center gap-4">
@@ -93,21 +92,9 @@ function Instructor({ w }: { w: Workshop }) {
   );
 }
 export function Prepare({ w }: { w: Workshop }) {
+  if(!w.guide?.bring&&!w.guide?.prerequisites&&!w.guide?.faq)return null;
   return (
     <section className="surface-card p-5 space-y-4 break-words">
-      {(w.guide?.bio || w.guide?.instagram || w.hostPhoto) && (
-        <Instructor w={w} />
-      )}
-      {!w.pass && (
-        <a
-          className="block underline"
-          href={directions(w.venue)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          View venue on map
-        </a>
-      )}
       {w.guide?.bring && (
         <p>
           <strong>What to bring</strong>
@@ -130,12 +117,6 @@ export function Prepare({ w }: { w: Workshop }) {
           <p className="whitespace-pre-wrap">{w.guide.faq}</p>
         </details>
       )}
-      {!w.fee && !w.cancelled && !w.checkedIn && (
-        <p className="text-sm text-text-secondary">
-          Can’t make it? Withdraw before the workshop starts or you check in,
-          whichever comes first.
-        </p>
-      )}
     </section>
   );
 }
@@ -153,20 +134,7 @@ export function PassTools({ w }: { w: Workshop }) {
           Save QR offline
         </a>
       )}
-      {user?.email && w.resendAllowed && (
-        <div>
-          <p className="text-sm text-text-secondary">
-            Confirmation email · {user.email}
-          </p>
-          <button
-            className="underline py-2"
-            disabled={p.busy}
-            onClick={() => p.send("resend")}
-          >
-            Resend pass
-          </button>
-        </div>
-      )}
+      {user?.email&&w.pass&&w.passEmail&&<p role="status" className="text-sm text-text-secondary">{p.sent?"Confirmation and QR pass sent to":"Check your inbox for your confirmation and QR pass at"} <strong>{user.email}</strong>.</p>}
       {w.preferences && (
         <details>
           <summary className="cursor-pointer font-bold">

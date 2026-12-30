@@ -162,7 +162,7 @@ test("only explicit confirmation joins, failure rechecks and reload cannot dupli
   await expect(join).toHaveCount(0);
 });
 
-test("install manifest, browser prompt, manual guidance and installed state", async ({
+test("install manifest remains valid without a home download icon", async ({
   page,
   request,
 }) => {
@@ -186,24 +186,6 @@ test("install manifest, browser prompt, manual guidance and installed state", as
   await page.goto("/studios");
   const install = page.getByRole("button", { name: "Install OpenBee" });
   await expect(page.getByText("Hip-hop jam")).toBeVisible();
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      Object.assign(new Event("beforeinstallprompt"), {
-        prompt: () => Promise.reject(),
-      }),
-    ),
-  );
-  await install.click();
-  await expect(page.getByRole("dialog")).toContainText("Safari");
-  await page.getByRole("button", { name: "Got it" }).click();
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      Object.assign(new Event("beforeinstallprompt"), {
-        prompt: async () => window.dispatchEvent(new Event("appinstalled")),
-      }),
-    ),
-  );
-  await install.click();
   await expect(install).toHaveCount(0);
 });
 

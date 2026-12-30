@@ -132,7 +132,7 @@ Deploy the companion API migration and endpoints first. No new switch is require
 
 Hosts may include an optional public guide when creating an event. It includes an instructor bio, opt-in Google photo, Instagram handle, preparation notes, prerequisites and FAQ. A Google user entering via a workshop with a usable name and no role can complete a participant profile without a separate name form. Existing roles are preserved. Signing in returns to review only for eligible free workshops. Registration always needs a separate confirmation.
 
-An attendee can request their own pass email, save the private QR offline, update contact choices or remove their number without withdrawing. Saved images do not update. Check-in still validates current attendance on the server. The resend endpoint queues at most three resends per recipient in 24 hours with a minute between confirmation requests for a workshop. It does not schedule reminders.
+Attendees can save the private QR offline and edit or remove contact choices. The pass omits repeated invitation details, withdrawal and resend. Support handles cancellation enquiries. Class withdrawal, studio booking cancellation and host workshop cancellation are separate. Only show a sent message after the provider accepts the QR email. Recheck pending status twice, then keep neutral copy if unconfirmed. Sharing copies or shares only the public invitation. Use the venue itself for directions.
 
 Use explicit button shapes, underlined text and accent colors for actions. Do not append decorative diagonal arrows to links.
 

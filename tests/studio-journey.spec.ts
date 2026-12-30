@@ -127,6 +127,8 @@ test("browse, search, recover from empty results and keep filters on back naviga
   ).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("heading", { name: studio.name })).toBeVisible();
+  await expect(page.getByLabel("Where?", { exact:true })).toHaveCount(0);
+  await page.goto("/studios?view=spaces");
   await page.getByLabel("Where?", { exact: true }).fill("Bengaluru");
   await page.getByRole("button", { name: "Find a studio" }).click();
   await expect(page).toHaveURL(/location=Bengaluru/);

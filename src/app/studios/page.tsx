@@ -46,7 +46,7 @@ function StudiosContent() {
 
   return (
     <>
-      <SiteHeader location={sessions ? undefined : location} />
+      <SiteHeader location={home || sessions ? undefined : location} />
       <main className="page-wrap discover">
         <h1 className="sr-only">Find your space. Make it yours.</h1>
         {first&&<Spotlight w={first} more={more}/>}

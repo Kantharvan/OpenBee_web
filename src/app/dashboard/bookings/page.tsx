@@ -13,6 +13,20 @@ import {
 } from "@/lib/api/bookings";
 import { PageHeading } from "@/components/ui/page-heading";
 import { BookingCard } from "@/components/dashboard/booking-card";
+import {useFeatures} from "@/context/FeatureContext";
+import {useRead} from "@/lib/api/use-read";
+import {apiRequest} from "@/lib/api/client";
+import {type Workshop,when,status} from "@/lib/workshops";
+
+function MyWorkshops(){
+ const {workshops,personalWorkshops}=useFeatures();
+ const {data,failed}=useRead<Workshop[]>(apiRequest,workshops||personalWorkshops?"/workshops/mine":"");
+ const entries=Array.isArray(data)?data.filter(w=>w.joined||w.hosting):[];
+ if(!entries.length&&!failed)return null;
+ return <section className="surface-card p-5 mb-6"><h2 className="text-xl font-bold">My workshops</h2>
+ {failed&&<Link href="/workshops" className="underline">Open My workshops</Link>}
+ {entries.map(w=><Link key={w.id} href={"/workshops/"+w.id} className="block mt-4"><strong className="underline underline-offset-4">{w.title}</strong><p>{when(w.startsAt)} · {w.hosting?"Hosting · ":""}{status(w)}</p></Link>)}</section>
+}
 function BookingsContent() {
   const { user } = useAuth();
   const initial = useSearchParams().get("studioId");
@@ -102,21 +116,22 @@ function BookingsContent() {
   return (
     <>
       <PageHeading
-        eyebrow="YOUR SESSIONS"
-        title={owner ? "Booking requests" : "My bookings"}
+        eyebrow="SCHEDULE"
+        title={owner ? "Booking requests" : "My schedule"}
         description={
           owner
             ? "Review requests and make room for your next guests."
-            : "Every plan, from your first request to your next session."
+            : "Your workshops and studio bookings in one place."
         }
         action={
           !owner && (
-            <Link href="/studios" className="button-primary">
+            <Link href="/studios?view=spaces" className="button-primary">
               Book another space
             </Link>
           )
         }
       />
+      <MyWorkshops/>
       {owner && studios.length > 0 && (
         <label className="form-field studio-filter">
           Studio
@@ -138,7 +153,7 @@ function BookingsContent() {
       )}
       <div className="filter-bar" aria-label="Booking filters">
         {[
-          ["all", "All sessions"],
+          ["all", "All studio bookings"],
           ["AwaitingApproval", "Awaiting approval"],
           ["Confirmed", "Confirmed"],
           ["Cancelled", "Cancelled"],
@@ -221,7 +236,7 @@ function BookingsContent() {
         !error && (
           <div className="empty-state">
             <p className="eyebrow">ROOM FOR NEW PLANS</p>
-            <h3>No sessions here yet.</h3>
+            <h3>No studio bookings here yet.</h3>
             <p>
               {owner
                 ? "New booking requests will appear here."

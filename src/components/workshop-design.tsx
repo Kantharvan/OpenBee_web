@@ -1,4 +1,4 @@
-import { type Workshop, price, status } from "@/lib/workshops";
+import { type Workshop, price, status, directions } from "@/lib/workshops";
 export const hints = {
   title: "e.g. Afro grooves",
   category: "Dance, music or another activity",
@@ -150,7 +150,7 @@ export function Schedule({ w }: { w: Workshop }) {
         <h2 className="text-xs font-bold tracking-wider uppercase text-brand-soft">
           Venue
         </h2>
-        <p className="font-semibold mt-1">{w.venue}</p>
+        <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4" href={directions(w.venue)} target="_blank" rel="noopener noreferrer" title="Open venue in Google Maps">{w.venue}</a>
       </div>
     </div>
   );

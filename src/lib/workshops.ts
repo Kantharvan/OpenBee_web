@@ -4,7 +4,7 @@ import { useRead, type Transport } from "./api/use-read";
 export type Workshop = {
   guide?:Guide;
   hostPhoto?:string;
-  resendAllowed?:boolean;
+  passEmail?:'sent'|'unconfirmed';
   preferences?:{mobile:string|null;futureWhatsapp:boolean;editable:boolean};
   external?:boolean;
   attendance?:boolean;
@@ -536,10 +536,28 @@ export function usePassTools(w: Workshop, request: Transport) {
     w.preferences?.mobile?.replace(/^\+91/, "") ?? "",
   );
   const [opt, setOpt] = useState(!!w.preferences?.futureWhatsapp);
+  const [sent,setSent]=useState(false);
+  const passCode=w.pass?.code;
+  useEffect(()=>{
+    if(!passCode || w.passEmail!=='unconfirmed')return;
+    const controller=new AbortController();
+    let timer:ReturnType<typeof setTimeout>;
+    let attempts=0;
+    async function check(){
+      try{
+        const latest=await request<Workshop>('/workshops/'+w.id,{signal:controller.signal});
+        if(controller.signal.aborted||latest.pass?.code!==passCode)return;
+        if(latest.passEmail==='sent'){setSent(true);return;}
+        if(++attempts<2)timer=setTimeout(check,10000);
+      }catch{ /* Leave the neutral status until the next visit. */ }
+    }
+    timer=setTimeout(check,4000);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[passCode,request,w.id,w.passEmail]);
   const [message, say] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  async function send(action: "save" | "remove" | "resend") {
+  async function send(action: "save" | "remove") {
     if (lock.current) return;
     if (action === "save" && !/^[6-9]\d{9}$/.test(mobile))
       return say("Enter a 10-digit Indian mobile number.");
@@ -547,13 +565,7 @@ export function usePassTools(w: Workshop, request: Transport) {
     setBusy(true);
     say("");
     try {
-      const resend = action === "resend";
-      await request(
-        "/workshops/" + w.id + (resend ? "/resend" : "/contact"),
-        resend
-          ? { method: "POST" }
-          : {
-              method: "PATCH",
+      await request('/workshops/'+w.id+'/contact', {method:'PATCH',
               body:
                 action === "remove"
                   ? { remove: true }
@@ -565,9 +577,7 @@ export function usePassTools(w: Workshop, request: Transport) {
         setOpt(false);
       }
       say(
-        resend
-          ? "Pass email queued. Check Promotions and Spam too."
-          : action === "remove"
+        action === "remove"
             ? "Contact removed. Your spot is still saved."
             : "Contact preferences saved.",
       );
@@ -578,7 +588,7 @@ export function usePassTools(w: Workshop, request: Transport) {
       setBusy(false);
     }
   }
-  return { mobile, setMobile, opt, setOpt, message, busy, send };
+  return { mobile, setMobile, opt, setOpt, message, busy, send, sent:sent||w.passEmail==='sent' };
 }
 export function useFeatured(
   request: Transport,

@@ -55,7 +55,7 @@ const pages = {
       ],
       [
         "Registering and checking in",
-        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Withdrawing removes the number from that registration.",
+        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Remove your number and consent under Contact preferences on your registration.",
       ],
       [
         "Studio requests",
@@ -98,21 +98,21 @@ const pages = {
       ],
       [
         "Changes and questions",
-        "Check the workshop page for changes before travelling. Our cancellation policy explains how to withdraw. Contact OpenBee if a listing looks inaccurate, you have a complaint or you need help.",
+        "Check the workshop page for changes before travelling. Our cancellation policy explains how to request help. Contact OpenBee if a listing looks inaccurate, you have a complaint or you need help.",
       ],
     ],
   },
   cancellation: {
     title: "Cancellation policy",
-    intro: "Can’t make it? Free up your place so someone else can join.",
+    intro: "Can’t make it? Please let us know before the workshop.",
     sections: [
       [
-        "Withdraw from a free workshop",
-        "Before the workshop starts and before check-in, sign in with the account you registered with. Open the workshop, choose Withdraw and confirm. Your old QR pass will no longer work.",
+        "If you can’t attend",
+        "Email workshops@openbee.in from the address you used to register. Include the workshop name and date. Please keep your QR code private.",
       ],
       [
-        "Changed your mind?",
-        "Register again if the workshop is still open and has space. Use the newest pass. A saved calendar event does not update or disappear automatically.",
+        "Calendar changes",
+        "A saved calendar event does not update or disappear automatically.",
       ],
       [
         "If the host changes or cancels",
@@ -141,7 +141,7 @@ export function Info({ page }: { page: InfoPage }) {
           </p>
           {page !== "contact" && page !== "about" && (
             <p className="text-sm mt-3 text-text-secondary">
-              Last updated <time dateTime="2026-12-24">24 December 2026</time>
+              Last updated <time dateTime="2026-12-30">30 December 2026</time>
             </p>
           )}
         </div>
