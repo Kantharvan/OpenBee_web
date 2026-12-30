@@ -659,16 +659,6 @@ textarea {
   border-radius: 14px;
   background: var(--color-bg-card);
 }
-.session-symbol {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  color: var(--color-brand-soft);
-  flex-shrink: 0;
-}
 .session-content {
   min-width: 0;
   flex: 1;
@@ -1014,7 +1004,7 @@ textarea {
     flex-wrap: wrap;
   }
   .session-actions {
-    margin-left: 62px;
+    margin-left: 0;
     align-items: start;
   }
   .managed-studio-body {
@@ -1083,9 +1073,6 @@ textarea {
     padding: 20px;
     gap: 14px;
   }
-  .session-symbol {
-    display: none;
-  }
   .session-content {
     flex-basis: 100%;
   }
@@ -1151,33 +1138,6 @@ textarea {
   white-space: nowrap;
 }
 
-.install-trigger {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--color-brand-soft);
-}
-.install-help {
-  margin: auto;
-  width: min(400px, 92vw);
-  padding: 24px;
-  color: var(--color-text-primary);
-  background: var(--color-bg-card);
-  border-radius: 22px;
-}
-.install-help::backdrop {
-  background: #0009;
-}
-.install-help h2 {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.install-help p {
-  margin-block: 18px;
-  color: var(--color-text-secondary);
-}
 .offline-banner {
   position: sticky;
   top: 0;
@@ -1254,9 +1214,17 @@ textarea {
   background-position: right bottom;
   background-color: #603675;
 }
-.discover-tiles a span {
-  display: block;
-  margin-top: 7px;
+a.metric-card > span,
+.discover-tiles a,
+a.workshop-entry {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+a.metric-card:hover,
+.discover-tiles a:hover,
+a.workshop-entry:hover {
+  box-shadow: inset 0 0 0 2px var(--color-brand);
 }
 @media (prefers-color-scheme: light) {
   .discover-tiles a {
@@ -1654,22 +1622,13 @@ html:has(.registration-sheet[open]) { overflow: hidden; }
   .workshop-actions .button-secondary { grid-column: span 2; }
 }
 
-.workshop-withdraw {
-  min-height: 44px;
-  padding-inline: 4px;
-  color: #ffaca8;
-  font-size: 14px;
-  font-weight: 600;
+.workshop-actions {align-items:start}
+.workshop-actions summary::-webkit-details-marker {display:none}
+@media (max-width: 370px) {
+ .workshop-actions {grid-template-columns:1fr;}
 }
-.workshop-withdraw:hover { text-decoration: underline; }
-@media (prefers-color-scheme: light) {
-  .workshop-withdraw { color: #ae2525; }
-}
-.workshop-withdraw-confirm {
-  width: 100%;
-  min-height: 48px;
-  background: #ae2525;
-  color: white;
-  font-weight: 700;
-  border-radius: 14px;
-}
+
+/* Leave a complete line for longer workshop titles on narrow phones. */
+.workshop-invite:has(.long-workshop-title) > div { width: 66%; }
+.workshop-invite:has(.long-workshop-title)::before { width: 43%; }
+.workshop-invite .long-workshop-title { font-size: clamp(1.4rem, 6.5vw, 2.6rem); overflow-wrap: anywhere; }

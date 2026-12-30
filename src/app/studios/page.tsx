@@ -8,6 +8,8 @@ import { apiRequest } from "@/lib/api/client";
 import { studiosPath, type StudiosResponse } from "@/lib/api/studios";
 import Link from "next/link";
 import { useFeatures } from "@/context/FeatureContext";
+import { Spotlight } from "@/components/workshop-extras";
+import {useFeatured} from "@/lib/workshops";
 import { SessionList } from "@/components/studios/session-list";
 import { SiteHeader } from "@/components/ui/site-header";
 import { StudioCard } from "@/components/studios/studio-card";
@@ -30,6 +32,8 @@ function StudiosContent() {
     sessions ? "" : studiosPath({ search, location, page, limit: 12 }),
     retry,
   );
+  const {first,more,empty}=useFeatured(apiRequest,home&&workshops,retry);
+  const noSpaces=home && !!first && result?.total===0;
   const loading = !result && !error;
 
   function navigate(query: URLSearchParams) {
@@ -42,12 +46,15 @@ function StudiosContent() {
 
   return (
     <>
-      <SiteHeader location={sessions ? undefined : location} />
+      <SiteHeader location={home || sessions ? undefined : location} />
       <main className="page-wrap discover">
         <h1 className="sr-only">Find your space. Make it yours.</h1>
+        {first&&<Spotlight w={first} more={more}/>}
+        {empty&&result?.total===0&&<section className="rounded-3xl bg-brand/15 p-6 mb-5"><h2 className="text-3xl font-bold tracking-tight">Come dance with us.</h2><p>Our next workshop will appear here. Follow <a href="https://www.instagram.com/openbee_/" className="underline">@openbee_</a> for dates.</p></section>}
         <form
           key={JSON.stringify([search, location])}
           className="search-panel"
+          style={noSpaces&&!community?{display:"none"}:undefined}
           id="studio-search"
           role="search"
           onSubmit={(e) => {
@@ -97,7 +104,7 @@ function StudiosContent() {
           </button>
         </form>
         <div className="discover-top">
-          {home && (community || workshops) && (
+          {home && !noSpaces && (community || workshops) && (
             <div className="discover-tiles">
               <Link
                 aria-label={community ? "Join a session" : "Explore workshops"}
@@ -115,11 +122,10 @@ function StudiosContent() {
                     workshops
                   </>
                 )}
-                <span aria-hidden="true">↗</span>
               </Link>
               <Link href="/studios?view=spaces">
                 Find
-                <br />a space<span aria-hidden="true">↗</span>
+                <br />a space
               </Link>
             </div>
           )}
@@ -131,12 +137,12 @@ function StudiosContent() {
             />
           )}
         </div>
-        {home && community && workshops && (
+        {home && (community||noSpaces) && workshops && (
           <Link className="workshop-entry" href="/workshops">
-            Explore workshops <span aria-hidden="true">↗</span>
+            Explore workshops
           </Link>
         )}
-        {!sessions && (
+        {!sessions && !(first && result?.total===0) && (
           <>
             <div className="section-heading">
               <h2>

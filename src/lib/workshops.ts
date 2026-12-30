@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
+  guide?:Guide;
+  hostPhoto?:string;
+  passEmail?:'sent'|'unconfirmed';
+  preferences?:{mobile:string|null;futureWhatsapp:boolean;editable:boolean};
   external?:boolean;
   attendance?:boolean;
   editRevision?:number;
@@ -495,5 +499,133 @@ export function useHostTools(
     filtered,
     check,
     save,
+  };
+}
+
+export const guideFields = [
+  ["bio", "About the instructor", 400],
+  ["instagram", "Instagram handle", 30],
+  ["bring", "What to bring", 300],
+  ["prerequisites", "Experience needed", 300],
+  ["faq", "Common questions and answers", 600],
+] as const;
+export type Guide = Partial<Record<(typeof guideFields)[number][0], string>> & {
+  showPhoto?: boolean;
+};
+export function guidePayload(input: Guide) {
+  const guide: Guide = {};
+  for (const [key, label, max] of guideFields) {
+    const value = input[key]?.trim();
+    if (!value) continue;
+    if (key === "instagram") {
+      const handle = value.replace(/^@/, "");
+      if (!/^[a-zA-Z0-9_.]{1,30}$/.test(handle))
+        throw Error("Enter an Instagram handle, not a URL.");
+      guide.instagram = handle;
+    } else {
+      if (value.length < 2 || value.length > max)
+        throw Error(label + " needs 2–" + max + " characters.");
+      guide[key] = value;
+    }
+  }
+  if (input.showPhoto) guide.showPhoto = true;
+  return Object.keys(guide).length ? { guide } : {};
+}
+export function usePassTools(w: Workshop, request: Transport) {
+  const [mobile, setMobile] = useState(
+    w.preferences?.mobile?.replace(/^\+91/, "") ?? "",
+  );
+  const [opt, setOpt] = useState(!!w.preferences?.futureWhatsapp);
+  const [sent,setSent]=useState(false);
+  const passCode=w.pass?.code;
+  useEffect(()=>{
+    if(!passCode || w.passEmail!=='unconfirmed')return;
+    const controller=new AbortController();
+    let timer:ReturnType<typeof setTimeout>;
+    let attempts=0;
+    async function check(){
+      try{
+        const latest=await request<Workshop>('/workshops/'+w.id,{signal:controller.signal});
+        if(controller.signal.aborted||latest.pass?.code!==passCode)return;
+        if(latest.passEmail==='sent'){setSent(true);return;}
+        if(++attempts<2)timer=setTimeout(check,10000);
+      }catch{ /* Leave the neutral status until the next visit. */ }
+    }
+    timer=setTimeout(check,4000);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[passCode,request,w.id,w.passEmail]);
+  const [message, say] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  async function send(action: "save" | "remove") {
+    if (lock.current) return;
+    if (action === "save" && !/^[6-9]\d{9}$/.test(mobile))
+      return say("Enter a 10-digit Indian mobile number.");
+    lock.current = true;
+    setBusy(true);
+    say("");
+    try {
+      await request('/workshops/'+w.id+'/contact', {method:'PATCH',
+              body:
+                action === "remove"
+                  ? { remove: true }
+                  : { mobile: "+91" + mobile, futureWhatsapp: opt },
+            },
+      );
+      if (action === "remove") {
+        setMobile("");
+        setOpt(false);
+      }
+      say(
+        action === "remove"
+            ? "Contact removed. Your spot is still saved."
+            : "Contact preferences saved.",
+      );
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return { mobile, setMobile, opt, setOpt, message, busy, send, sent:sent||w.passEmail==='sent' };
+}
+export function useFeatured(
+  request: Transport,
+  enabled: boolean,
+  revision = 0,
+) {
+  const [now] = useState(() => Date.now());
+  const list = useRead<Workshop[]>(
+    request,
+    enabled ? "/workshops" : "",
+    revision,
+  );
+  const rows = Array.isArray(list.data)
+    ? list.data.filter(
+        (w) =>
+          w.open &&
+          !w.cancelled &&
+          !w.draft &&
+          !w.testPayment &&
+          Date.parse(w.startsAt) > now,
+      )
+    : [];
+  const first =
+    rows.find((w) => w.going + (w.held ?? 0) < w.capacity) ?? rows[0];
+  const { data } = useRead<Workshop>(
+    request,
+    first ? "/workshops/" + first.id : "",
+    revision,
+  );
+  return {
+    first:
+      data?.id === first?.id && data
+        ? data.open && !data.cancelled && !data.draft && !data.testPayment
+          ? data
+          : undefined
+        : first,
+    more: rows.filter((w) => w !== first).slice(0, 2),
+    empty: Array.isArray(list.data) && !list.data.length,
   };
 }

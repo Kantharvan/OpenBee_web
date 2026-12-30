@@ -1,4 +1,4 @@
-import { type Workshop, price, status } from "@/lib/workshops";
+import { type Workshop, price, status, directions } from "@/lib/workshops";
 export const hints = {
   title: "e.g. Afro grooves",
   category: "Dance, music or another activity",
@@ -20,6 +20,7 @@ type CoverProps = {
   category: string;
   level: string;
   poster?: string;
+  compactHost?:boolean;
   host?: string;
 };
 const timeZone = "Asia/Kolkata";
@@ -49,7 +50,7 @@ function calendar(iso: string, minutes: number) {
   };
 }
 
-export function Cover({ title, category, level, poster, host }: CoverProps) {
+export function Cover({ title, category, level, poster, host, compactHost }: CoverProps) {
   const space = !!category.trim() && !/dance/i.test(category);
   const Title = host ? "h1" : "h2";
   return (
@@ -69,12 +70,12 @@ export function Cover({ title, category, level, poster, host }: CoverProps) {
               ? [category, level].filter(Boolean).join(" · ")
               : "Workshop preview"}
           </p>
-          <Title className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+          <Title className={"text-3xl sm:text-4xl font-extrabold tracking-tight"+(title.split(/\s+/).some(word=>word.length>8)?" long-workshop-title":"")}>
             {title.trim() || "Your workshop"}
           </Title>
         </div>
       </header>
-      {host && (
+      {host && !compactHost && (
         <div className="flex items-center gap-3 border-b border-border pb-4">
           <span
             aria-hidden="true"
@@ -149,7 +150,7 @@ export function Schedule({ w }: { w: Workshop }) {
         <h2 className="text-xs font-bold tracking-wider uppercase text-brand-soft">
           Venue
         </h2>
-        <p className="font-semibold mt-1">{w.venue}</p>
+        <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4" href={directions(w.venue)} target="_blank" rel="noopener noreferrer" title="Open venue in Google Maps">{w.venue}</a>
       </div>
     </div>
   );

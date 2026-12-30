@@ -4,6 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
+    recovery:false,
     writes: [] as string[], tools:false, mobileContact:false, checked:false, contact:undefined as unknown,
     joined: false,
     startsAt: "2035-01-10T11:30:00Z",
@@ -101,7 +102,13 @@ async function setup(page: Page, role = "student", enabled = true) {
         state.publication=route.request().postDataJSON();
         state.writes.push('edit');return send({revision:1});
       }
+      if(path.endsWith('/resend')){state.writes.push('resend');return send({queued:true},201);}
+      if(path.endsWith('/contact')){
+        expect(route.request().postDataJSON()).toEqual({remove:true});
+        state.writes.push('remove');return send({updated:true});
+      }
       const item = {
+        ...(state.recovery?{guide:{bio:'Dance instructor',bring:'Water bottle',instagram:'openbee_'},passEmail:'sent',preferences:{mobile:'+919123456789',editable:true,futureWhatsapp:true}}:{}),
         poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
         mobileContactAllowed:state.mobileContact,
@@ -178,7 +185,7 @@ async function setup(page: Page, role = "student", enabled = true) {
 }
 const click = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true }).click();
-test("register, review, withdraw and never collect money", async ({ page }) => {
+test("register, review and keep a confirmed seat", async ({ page }) => {
   const state = await setup(page);
   await page.goto(detail);
   await click(page, "Register");
@@ -187,10 +194,9 @@ test("register, review, withdraw and never collect money", async ({ page }) => {
   await click(page, "Register");
   await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
-  await click(page, "Withdraw");
-  await click(page, "Confirm withdrawal");
-  await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
-  expect(state.writes).toEqual(["join", "leave"]);
+  await expect(page.getByRole('button',{name:'Withdraw'})).toHaveCount(0);
+  await expect(page.getByText(/Your spot is saved/)).toBeVisible();
+  expect(state.writes).toEqual(['join']);
 });
 test("failed join refreshes without replay or false success", async ({
   page,
@@ -206,15 +212,14 @@ test("failed join refreshes without replay or false success", async ({
   ).toBeVisible();
   expect(state.writes).toEqual(["join"]);
 });
-test("disabled flag preserves withdrawal and hides new registration", async ({
+test("disabled flag keeps registrations read-only", async ({
   page,
 }) => {
   const state = await setup(page, "student", false);
   state.joined = true;
   await page.goto(detail);
-  await click(page, "Withdraw");
-  await click(page, "Confirm withdrawal");
-  await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Withdraw'})).toHaveCount(0);
+  await expect(page.getByText(/Your spot is saved/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
 });
 test("full workshop has no registration or roster", async ({ page }) => {
@@ -598,7 +603,7 @@ test("guest invite works with tester-only registration and shares a clean URL", 
   ).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
-  ).toHaveAttribute("href", "/login?next=" + encodeURIComponent(detail));
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy workshop link" })).toHaveCount(0);
   await click(page, "Share workshop");
   await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
@@ -661,6 +666,8 @@ test("private pass and calendar appear only for an eligible registrant", async (
     ).toBeVisible();
   } else {
     await expect(page.getByAltText("Private workshop QR code")).toBeVisible();
+    await expect(page.getByRole('link',{name:/Google Calendar/})).toHaveCount(0);
+    await page.getByText('Add to calendar',{exact:true}).click();
     const google = new URL(
       (await page
         .getByRole("link", { name: /Google Calendar/ })
@@ -680,7 +687,7 @@ test("private pass and calendar appear only for an eligible registrant", async (
   state.passEnabled = false;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(
-    page.getByRole("button", { name: "Withdraw", exact: true }),
+    page.getByText(/Your spot is saved/),
   ).toBeVisible();
   await expect(pass).toHaveCount(0);
   expect(state.writes).toEqual([]);
@@ -1098,9 +1105,7 @@ test("clipboard denial exposes only the clean public invite on a ticket", async 
   await expect(page.getByRole("button", { name: "Refresh pass" })).toHaveCount(0);
   await click(page, "Share workshop");
   await expect(page.getByText(new URL(detail, page.url()).href, { exact: true })).toBeVisible();
-  await click(page, "Withdraw");
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await click(page, "Go back");
+  await expect(page.getByRole('button',{name:'Withdraw'})).toHaveCount(0);
   expect(state.writes).toEqual([]);
 });
 
@@ -1164,4 +1169,106 @@ test("workshop list waits for access before showing a restriction", async ({ pag
     resume();
   }
   await expect(unavailable).toBeVisible();
+});
+
+test("workshop Google signup brings a named attendee back to review without reserving", async ({
+  page,
+}) => {
+  const state = await setup(page, "");
+  state.publicLink = true;
+  const user = {
+    id: "new-member",
+    name: "Asha",
+    role: null,
+    email: "asha@example.test",
+    phone: null,
+  };
+  await page.route("https://accounts.google.com/gsi/client*", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google={accounts:{id:{initialize(options){window.gsiOptions=options},renderButton(parent){const b=document.createElement('button');b.textContent='Choose test account';b.onclick=()=>window.gsiOptions.callback({credential:'test'});parent.appendChild(b)},cancel(){}}}};`,
+    }),
+  );
+  await page.route("**/auth/google", (route) =>
+    route.fulfill({
+      json: {
+        user,
+        accessToken: "test",
+        refreshToken: "test",
+        isNewUser: true,
+      },
+    }),
+  );
+  await page.route("**/users/new-member", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      name: "Asha",
+      role: "student",
+    });
+    return route.fulfill({ json: { ...user, role: "student" } });
+  });
+  await page.goto(detail);
+  if (!mobile)
+    await page.getByRole("link", { name: "Sign in to register" }).click();
+  await expect(page.getByText("Jazz basics").first()).toBeVisible();
+  await click(page, "Choose test account");
+  await expect(
+    page.getByRole("button", { name: "Confirm registration" }),
+  ).toBeVisible();
+  await click(page, "Go back");
+  expect(state.writes).toEqual([]);
+});
+
+test("attendee can recover the pass and remove contact without dropping the seat", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.passEnabled = state.joined = state.recovery = true;
+  await page.goto(detail);
+  await expect(page.getByText("Save QR offline")).toBeVisible();
+  await expect(page.getByText(/Confirmation and QR pass sent to/)).toBeVisible();
+  await expect(page.getByRole('button',{name:/Withdraw|Resend pass/})).toHaveCount(0);
+  await expect(page.getByText(/Water bottle/)).toHaveCount(0);
+  await page.getByText("Contact preferences", { exact: true }).click();
+  await click(page, "Remove number and consent");
+  await expect(page.getByText(/Contact removed/)).toBeVisible();
+  expect(state.writes).toEqual(['remove']);
+  expect(state.joined).toBe(true);
+});
+test("home spotlights the next workshop and links to preparation notes", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.recovery = true;
+  await page.route("**/studios?*", (route) =>
+    route.fulfill({ json: { data: [], total: 0 } }),
+  );
+  await page.goto(mobile ? "/" : "/studios");
+  await page
+    .getByText(/View workshop/)
+    .first()
+    .click();
+  await expect(page.getByText(/Water bottle/)).toBeVisible();
+  await expect(page.getByText(/View venue on map/)).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Community Hall'})).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
+test("public workshop header shares only the invitation and the venue opens maps",async({page})=>{
+ const state=await setup(page,""); state.publicLink=state.recovery=true;
+ await page.goto(detail);
+ await expect(page.locator("header.site-header").getByRole("button",{name:"Share workshop"})).toBeVisible();
+ await expect(page.getByRole("link",{name:"Sign in",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("link",{name:"Community Hall"})).toHaveAttribute("href",/destination=Community%20Hall/);
+ await expect(page.getByText("Meet your instructor")).toHaveCount(1);
+});
+test("directory opens invitation and Schedule returns the attendee to their pass",async({page})=>{
+ const state=await setup(page);state.passEnabled=state.publicLink=true;
+ await page.goto("/workshops");
+ await page.getByRole("link",{name:/Jazz basics/}).first().click();
+ await expect(page.getByRole("button",{name:"Register",exact:true})).toBeVisible();
+ state.joined=true;
+ await page.goto("/dashboard/bookings");
+ await page.getByRole("link",{name:/Jazz basics/}).click();
+ await expect(page.getByText("Your workshop pass")).toBeVisible();
+ await expect(page.getByRole("button",{name:"Share workshop"})).toHaveCount(1);
 });

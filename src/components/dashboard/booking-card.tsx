@@ -24,9 +24,6 @@ export function BookingCard({
 }) {
   return (
     <article className="session-card">
-      <div className="session-symbol" aria-hidden="true">
-        ↗
-      </div>
       <div className="session-content">
         <div className="session-title">
           <h2>{booking.eventName}</h2>

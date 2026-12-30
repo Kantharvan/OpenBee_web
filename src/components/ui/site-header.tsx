@@ -2,7 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { InstallButton } from "./app-install";
+import type {ReactNode} from "react";
 import { useAuth } from "@/context/AuthContext";
 
 const tabs = [
@@ -23,7 +23,7 @@ const tabs = [
   ],
 ];
 
-export function SiteHeader({ location, hideTabs = false }: { location?: string; hideTabs?: boolean }) {
+export function SiteHeader({ location, hideTabs = false,right }: {right?:ReactNode; location?: string; hideTabs?: boolean }) {
   const { user } = useAuth();
   const path = usePathname();
   const home = path === "/studios";
@@ -87,21 +87,21 @@ export function SiteHeader({ location, hideTabs = false }: { location?: string; 
               />
             </label>
           )}
-          {home && <InstallButton />}
+
           {!home && !workshop && (
             <Link href="/studios" className="header-explore">
               Explore studios
             </Link>
           )}
-          <Link
+          {home&&<Link href={user?"/dashboard/bookings":"/login?next=%2Fdashboard%2Fbookings"} className="desktop-action underline underline-offset-4">Schedule</Link>}
+          {right!==undefined?right:<Link
             href={user ? (workshop ? "/workshops" : "/dashboard") : signIn}
             className={
               home ? "button-secondary desktop-action" : "button-secondary"
             }
           >
             {user ? (workshop ? "Workshops" : "My workspace") : "Sign in"}
-            <span aria-hidden="true"> ↗</span>
-          </Link>
+          </Link>}
         </nav>
       </header>
       {!hideTabs && /^(\/studios|\/sessions|\/workshops|\/dashboard)(\/|$)/.test(path) && (

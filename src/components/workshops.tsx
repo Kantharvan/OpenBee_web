@@ -1,4 +1,7 @@
 "use client";
+import {GuideForm,Prepare,PassTools,Instructor} from "./workshop-extras";
+import {guidePayload,type Guide} from "@/lib/workshops";
+import {createPortal} from "react-dom";
 import { InfoLinks } from "@/components/ui/info-links";
 import { Cover, Schedule, WorkshopTime, hints, presets, Availability } from '@/components/workshop-design';
 import { HostTools } from './workshop-host';
@@ -41,7 +44,7 @@ export function WorkshopLink({ personal = false }: { personal?: boolean }) {
       href="/workshops"
       className="block mx-auto text-center py-3 text-brand font-semibold"
     >
-      {personal ? "My workshops" : "Explore workshops"} ↗
+      {personal ? "My workshops" : "Explore workshops"}
     </Link>
   ) : null;
 }
@@ -55,20 +58,21 @@ export function WorkshopPage({
   const { user, isLoading } = useAuth();
   const { workshops, resolved } = useFeatures();
   // Keep the first detail request alive while flags load. Actions still use real access.
+  const [shareSlot,slot]=useState<HTMLDivElement|null>(null);
   const detailKey = id && !resolved ? true : workshops;
   return (
     <>
-      <SiteHeader hideTabs={!!id} />
+      <SiteHeader hideTabs={!!id} right={id?<div ref={slot}/>:undefined} />
       <main
         className="mx-auto w-full max-w-2xl p-5 pb-10 space-y-5 break-words"
         key={(user?.id ?? "guest") + String(detailKey) + (id ?? "")}
       >
         {invite && !user ? (
-          <Invite w={invite} />
+          <Invite w={invite} slot={shareSlot} />
         ) : isLoading || (!id && !resolved) ? (
           <p>Loading…</p>
         ) : id ? (
-          <Detail id={id} />
+          <Detail id={id} slot={shareSlot} />
         ) : (
           <Browse />
         )}
@@ -146,7 +150,7 @@ function Cards({ title, rows }: { title: string; rows: Workshop[] }) {
           className="surface-card block p-5 space-y-2"
         >
           <p className={t.brandText}>{when(w.startsAt)}</p>
-          <h3 className="text-2xl font-semibold">{w.title} ↗</h3>
+          <h3 className="text-2xl font-semibold underline decoration-brand/60 underline-offset-4">{w.title}</h3>
           <p>
             {w.venue} · {w.testPayment ? "Test · " : ""}
             {price(w.fee)}
@@ -187,6 +191,7 @@ function Create() {
   const [request, reserve] = useState<WorkshopRequest>();
   const studios = useStudioSearch<Studio>(apiRequest, mode === "new");
   const [d, set] = useState(blank);
+  const [guide,setGuide]=useState<Guide>({});
   const [busy, wait] = useState(false);
   const [error, say] = useState("");
   const [unknown, check] = useState(false);
@@ -199,7 +204,7 @@ function Create() {
     try {
       if (!paidHosting && Number(d.fee) > 0)
         throw Error("Paid hosting unavailable. Reset the fee to zero.");
-      body = payload(d, mode === "new");
+      body = {...payload(d, mode === "new"),...guidePayload(guide)};
       if (mode === "new") {
         if (!studio) throw Error("Choose a studio.");
         reserve(body);
@@ -342,6 +347,7 @@ function Create() {
         {chips("category")}
         {field("level")}
         {field("description")}
+        <GuideForm guide={guide} set={setGuide}/>
         {heading("02", "Where & when")}
         <div className="flex gap-2 flex-wrap">
           {[
@@ -524,7 +530,7 @@ function Poster({ data }: { data: string }) {
     />
   );
 }
-function Detail({ id }: { id: string }) {
+function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
   const { user } = useAuth();
   const { workshops, hosting, resolved: accessResolved } = useFeatures();
   const {
@@ -574,6 +580,15 @@ function Detail({ id }: { id: string }) {
     return () => document.removeEventListener("visibilitychange", refreshOnReturn);
   }, [ticket, review, busy, reload]);
   const canJoin = w && user?.role && options(w, workshops).includes("join");
+  useEffect(()=>{
+    if (!w || !user?.role || !accessResolved) return;
+    try{
+      const key="openbee.join."+id;
+      const expires=Number(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      if(expires>Date.now() && canJoin) setReview("join");
+    }catch{ /* Storage is optional. The manual review action stays available. */ }
+  },[w,user,accessResolved,canJoin,id,setReview]);
   function backToInvite() {
     if (busy) return;
     clearContact();
@@ -704,7 +719,7 @@ function Detail({ id }: { id: string }) {
       </section>
     </dialog>
   );
-  if (w && !user && w.publicLink) return <Invite w={w} />;
+  if (w && !user && w.publicLink) return <Invite w={w} slot={slot} />;
   return (
     <>
       {sheet}
@@ -740,7 +755,8 @@ function Detail({ id }: { id: string }) {
           ) : (
             <>
               {w.poster && <Poster data={w.poster} />}
-              <Cover {...w} />
+              <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
+              {(w.guide?.bio||w.guide?.instagram||w.hostPhoto)&&<Instructor w={w}/>}
               <Schedule w={w} />
               {!canJoin && (
                 <div className="border-t border-border pt-4">
@@ -781,22 +797,20 @@ function Detail({ id }: { id: string }) {
               <h2 className="text-xl font-bold">
                 {actions[review]} · {w.title}?
               </h2>
-              {w.testPayment && (review === "leave" || review === "cancel") && (
+              {w.testPayment && review === "cancel" && (
                 <p>The host must process any test refunds separately.</p>
               )}
               {review === "cancel" && (
                 <p>This cannot be undone. Studio bookings remain separate.</p>
               )}
               <button
-                className={review === "leave" ? "workshop-withdraw-confirm" : t.btnPrimary + " w-full"}
+                className={t.btnPrimary + " w-full"}
                 disabled={busy}
                 onClick={confirm}
               >
                 {busy
                   ? "Saving…"
-                  : review === "leave"
-                    ? "Confirm withdrawal"
-                    : "Confirm " + actions[review].toLowerCase()}
+                  : "Confirm " + actions[review].toLowerCase()}
               </button>
               <button
                 disabled={busy}
@@ -811,7 +825,7 @@ function Detail({ id }: { id: string }) {
             </div>
           ) : (
             options(w, workshops)
-              .filter((a) => a !== "join" || !canJoin)
+              .filter((a) => a!=="leave" && (a !== "join" || !canJoin))
               .filter((a) => hosting || (a !== "publish" && a !== "open"))
               .map((a) =>
                 !user?.role ? (
@@ -826,9 +840,7 @@ function Detail({ id }: { id: string }) {
                   <button
                     key={a}
                     className={
-                      a === "leave"
-                        ? "workshop-withdraw"
-                        : a === "cancel"
+                      a === "cancel"
                           ? "button-secondary"
                           : t.btnPrimary + " w-full"
                     }
@@ -852,14 +864,17 @@ function Detail({ id }: { id: string }) {
                 </Link>
               </p>
             )}
+          {w.joined && (ticket||w.preferences)&&<PassTools w={w}/>}
+          {!ticket&&<>
           <section className="space-y-2">
             <h2 className="text-xl font-semibold">About the workshop</h2>
             <p className="whitespace-pre-wrap text-text-secondary">
               {w.description}
             </p>
           </section>
+          <Prepare w={w}/></>}
           {w.publicLink ? (
-            <ShareInvite w={w} />
+            slot&&createPortal(<ShareInvite w={w}/>,slot)
           ) : (
             w.hosting &&
             !w.draft &&
@@ -950,7 +965,7 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open Razorpay test checkout ↗
+          Open Razorpay test checkout
         </a>
       )}
       {panel.choices.map((c) => (
@@ -983,12 +998,12 @@ function ShareInvite({ w }: { w: Workshop }) {
     }
   }
   return (
-    <div className="space-y-2">
-      <button className="button-secondary" onClick={() => void copyInvite()}>
-        Share workshop
+    <div className="relative">
+      <button className="button-secondary" aria-label="Share workshop" title="Copy workshop link" onClick={() => void copyInvite()}>
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg>
       </button>
       {notice && (
-        <p role="status" className="select-all text-sm">
+        <p role="status" className="absolute right-0 top-full z-10 mt-1 w-max max-w-[80vw] break-all bg-bg-card border border-border rounded-xl p-2 select-all text-sm">
           {notice}
         </p>
       )}
@@ -996,7 +1011,7 @@ function ShareInvite({ w }: { w: Workshop }) {
   );
 }
 
-function Invite({ w }: { w: Workshop }) {
+function Invite({ w,slot }: { w: Workshop;slot:HTMLDivElement|null }) {
   const path = "/workshops/" + w.id;
   const [now] = useState(() => Date.now());
   const available =
@@ -1010,15 +1025,17 @@ function Invite({ w }: { w: Workshop }) {
   return (
     <article className="space-y-5">
       {w.poster && <Poster data={w.poster} />}
-      <Cover {...w} />
-      <Schedule w={w} />
+      <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
+      {(w.guide?.bio||w.guide?.instagram||w.hostPhoto)&&<Instructor w={w}/>}
+              <Schedule w={w} />
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">About the workshop</h2>
         <p className="whitespace-pre-wrap text-text-secondary">
           {w.description}
         </p>
       </section>
-      <ShareInvite w={w} />
+      <Prepare w={w}/>
+      {slot&&createPortal(<ShareInvite w={w}/>,slot)}
       <footer className="workshop-dock flex-wrap">
         <div>
           <strong className="text-xl">
@@ -1097,29 +1114,20 @@ function WorkshopPass({
       </div>
       <div className="workshop-actions grid grid-cols-2 gap-2 text-center">
         <a
-          className="button-primary col-span-2"
+          className="button-primary"
           target="_blank"
           rel="noopener noreferrer"
           href={directions(w.venue)}
         >
           Get directions
         </a>
-        <a
-          className="button-secondary"
-          target="_blank"
-          rel="noopener noreferrer"
-          href={google}
-        >
-          Google Calendar
-        </a>
-        <a
-          className="button-secondary"
-          title="Download calendar file (.ics)"
-          download="openbee-workshop.ics"
-          href={"data:text/calendar;charset=utf-8," + encodeURIComponent(ics)}
-        >
-          Apple Calendar
-        </a>
+        <details className="min-w-0">
+          <summary className="button-secondary cursor-pointer list-none">Add to calendar</summary>
+          <div className="mt-2 grid gap-2">
+          <a className="underline p-2" href={google} target="_blank" rel="noopener noreferrer">Google Calendar</a>
+          <a className="underline p-2" download="openbee-workshop.ics" href={"data:text/calendar;charset=utf-8,"+encodeURIComponent(ics)}>Apple Calendar / .ics</a>
+          </div>
+        </details>
       </div>
     </section>
   );
