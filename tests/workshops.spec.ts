@@ -649,6 +649,9 @@ test("guest invite works with tester-only registration and shares a clean URL", 
   await page.screenshot({ path: info.outputPath("guest.png"), fullPage: true });
   await login.click();
   await expect(page.getByText("Join the workshop")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back to workshop" })).toHaveAttribute("href", detail);
+  await expect(page.locator("footer").getByRole("link")).toHaveCount(5);
   expect(sensitive).toEqual([]);
   expect(state.writes).toEqual([]);
 });
@@ -1454,6 +1457,8 @@ test("feedback scan returns from Google to rating without a registration prompt"
   );
 
   await page.goto(detail + "?feedback=1");
+  await expect(page.getByRole("link", { name: "Back to workshop" })).toHaveAttribute("href", detail);
+  await expect(page.getByText("Join the workshop")).toHaveCount(0);
   await expect(
     page.getByText(/Sign in with the account you used to check in/),
   ).toBeVisible();
@@ -1462,5 +1467,37 @@ test("feedback scan returns from Google to rating without a registration prompt"
     page.getByRole("button", { name: "Send feedback" }),
   ).toBeVisible();
   await expect(page.getByText("Confirm your spot")).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("workshop sign-in keeps the Google button aligned on narrow phones and resize", async ({ page }) => {
+  const state = await setup(page, "");
+  state.publicLink = true;
+  await page.route("https://accounts.google.com/gsi/client*", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google={accounts:{id:{initialize(){},renderButton(parent,{width}){
+        const button=document.createElement('button');
+        button.textContent='Continue with Google';
+        button.style.width=width+'px';
+        parent.replaceChildren(button);
+      },cancel(){}}}};`,
+    }),
+  );
+  await page.goto("/login?next=" + encodeURIComponent(detail));
+  const summary = page.locator("time").locator("../..");
+  const google = page.getByRole("button", {name: "Continue with Google"});
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({width, height: 760});
+    await expect(summary).toContainText("Jazz basics");
+    await expect.poll(async () => {
+      const card = await summary.boundingBox();
+      const button = await google.boundingBox();
+      return !!card && !!button && Math.abs(card.width - button.width) <= 1 &&
+        button.y >= card.y + card.height + 16 && button.x >= 0 && button.x + button.width <= width;
+    }).toBe(true);
+  }
+  await page.getByRole("link", {name: "Back to workshop"}).click();
+  await expect(page).toHaveURL(detail);
   expect(state.writes).toEqual([]);
 });
