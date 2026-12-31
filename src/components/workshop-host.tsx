@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { Metrics } from "./workshop-insights";
 import { t } from "@/styles/tokens";
 import { apiRequest } from "@/lib/api/client";
 import {
+  useAttendanceStats,
   labels,
   useHostTools,
   useCheckInWindow,
@@ -115,9 +117,23 @@ export function HostTools({
   say: (msg: string) => void;
 }) {
   const h = useHostTools(w, rows, apiRequest, reload, say);
+  const stats = useAttendanceStats(w, rows.length, h.count);
   const { available: attendance, note } = useCheckInWindow(w);
   return (
     <div className="space-y-4">
+      <Metrics
+        items={[
+          ["Registered", String(rows.length)],
+          ["Seats left", String(stats.available)],
+          ["Checked in", w.attendance ? String(h.count) : "—"],
+        ]}
+      />
+      {stats.ended && w.attendance && (
+        <p>
+          Attendance {stats.rate} · No-shows {rows.length - h.count} (
+          {stats.absent})
+        </p>
+      )}
       {w.editRevision !== undefined && !h.count && (
         <section className="surface-card p-4 space-y-3">
           {!h.editing ? (
@@ -198,7 +214,8 @@ export function HostTools({
       {w.attendance && (
         <section className="surface-card p-4 space-y-3">
           <h3 className="font-bold text-lg">
-            {h.count} checked in · {rows.length - h.count} remaining
+            {h.count} checked in · {rows.length - h.count}{" "}
+            {stats.ended ? "absent" : "remaining"}
           </h3>
           {note && <p className="text-sm">{note}</p>}
           {attendance && (
@@ -214,9 +231,10 @@ export function HostTools({
               ) : (
                 <button
                   disabled={h.waiting}
-                  className={t.btnPrimary}
+                  className={t.btnPrimary + " w-full"}
                   onClick={() => {
                     h.prompt(undefined);
+                    h.selectRelease(undefined);
                     h.fail("");
                     h.scan(true);
                   }}
@@ -226,6 +244,21 @@ export function HostTools({
               )}
             </>
           )}
+          <button
+            className={t.link + " block"}
+            aria-pressed={h.remaining}
+            onClick={() => {
+              h.prompt(undefined);
+              h.selectRelease(undefined);
+              h.filterRemaining(!h.remaining);
+            }}
+          >
+            {h.remaining
+              ? "Show everyone"
+              : stats.ended
+                ? "Show no-shows"
+                : "Only those not checked in"}
+          </button>
           <input
             className={t.inputField + " w-full"}
             type="search"
@@ -234,13 +267,16 @@ export function HostTools({
             value={h.query}
             onChange={(e) => {
               h.prompt(undefined);
+              h.selectRelease(undefined);
               h.search(e.target.value);
             }}
           />
         </section>
       )}
       {h.error && <p role="alert">{h.error}</p>}
-      {h.query && !h.filtered.length && <p>No matching participants.</p>}
+      {(h.query || h.remaining) && !h.filtered.length && (
+        <p>No matching participants.</p>
+      )}
       {h.filtered.map((s, i) => (
         <div
           key={s.attendanceId ?? i}
@@ -249,7 +285,12 @@ export function HostTools({
           <strong>{s.student.name}</strong>
           <p>{s.student.email || "No email"}</p>
           {s.mobile && (
-            <p>Phone · {s.mobile} · {s.futureWhatsapp ? "Opted in to future workshop updates on WhatsApp" : "Calls for this workshop only"}</p>
+            <p>
+              Phone · {s.mobile} ·{" "}
+              {s.futureWhatsapp
+                ? "Opted in to future workshop updates on WhatsApp"
+                : "Calls for this workshop only"}
+            </p>
           )}
           {s.whatsapp && <p>WhatsApp · {s.whatsapp} · Workshop updates only</p>}
           <p className="text-sm">
@@ -257,7 +298,51 @@ export function HostTools({
               ? "Checked in " + when(s.checkedInAt)
               : "Registered " + when(s.joinedAt)}
           </p>
+          {w.insights &&
+            w.attendance &&
+            !w.fee &&
+            !w.cancelled &&
+            stats.upcoming &&
+            s.attendanceId &&
+            !s.checkedInAt &&
+            (h.release === s ? (
+              <div className="space-y-3">
+                <p>
+                  Remove {s.student.name}? This releases the seat and
+                  invalidates their pass. They can register again.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    disabled={h.waiting}
+                    className="button-secondary text-red-600 dark:text-red-400"
+                    onClick={h.remove}
+                  >
+                    Confirm removal
+                  </button>
+                  <button
+                    className="button-secondary"
+                    disabled={h.waiting}
+                    onClick={() => h.selectRelease(undefined)}
+                  >
+                    Keep registration
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                className="block py-2 text-sm font-semibold underline text-red-700 dark:text-red-400"
+                disabled={h.waiting}
+                onClick={() => {
+                  h.scan(false);
+                  h.prompt(undefined);
+                  h.selectRelease(s);
+                }}
+              >
+                Remove participant
+              </button>
+            ))}
           {attendance &&
+            h.release !== s &&
             s.attendanceId &&
             !s.checkedInAt &&
             (h.pending === s ? (
@@ -284,6 +369,7 @@ export function HostTools({
                 className="button-secondary"
                 onClick={() => {
                   h.scan(false);
+                  h.selectRelease(undefined);
                   h.prompt(s);
                 }}
               >

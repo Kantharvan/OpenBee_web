@@ -58,6 +58,10 @@ const pages = {
         "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Remove your number and consent under Contact preferences on your registration.",
       ],
       [
+        "Workshop insights and feedback",
+        "We store a random identifier per workshop on your browser or app to estimate visits and free registrations. We record a coded identifier, visit count, first source category and whether it converted. Hosts see totals. Optional ratings and comments are linked to your registration and shown to your host without your name. Avoid including identifying details.",
+      ],
+      [
         "Studio requests",
         "We share booking information such as the requested time, session details and relevant account information with the studio owner and authorised managers so they can handle your request.",
       ],

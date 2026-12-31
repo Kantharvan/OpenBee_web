@@ -137,3 +137,17 @@ Attendees can save the private QR offline and edit or remove contact choices. Th
 Use explicit button shapes, underlined text and accent colors for actions. Do not append decorative diagonal arrows to links.
 
 The web sign-in page keeps a validated workshop return path and shows a browser handoff for Instagram and Facebook. Losing browser storage falls back to opening the invite manually. PDF or print access is not needed for the PNG download.
+
+### Workshop host dashboard and feedback
+
+Start from **My workshops**. A managed workshop opens at its roster with the current headcount and check-in window. Workshop details opens the invitation and registration controls. Editing still requires the server's editable revision. Duplicate workshop copies a free event into the existing form with its guide and poster. It clears the date, time and studio booking. Review the new booking or venue and publish explicitly. No attendees, check-ins or feedback are copied.
+
+Only those not checked in filters the roster at the door. Removing someone requires confirmation and releases an unpaid, unchecked seat before the start. A removed attendee can sign up again. No walk-ins or waiting list. The attendance rate uses the current roster. No-shows appear after the end and depend on recorded arrivals.
+
+Under **Insights & feedback**, visitors are estimates based on a random browser or installation identifier scoped to one workshop. Source is first touch. Use the Instagram and WhatsApp links to tag campaigns. Apps often suppress referrers, so untagged traffic may look direct. Conversion counts distinct visitors with a successful free registration, including those who subsequently left. Blocking local storage or analytics can lower reported totals without blocking registration.
+
+Checked-in participants can open a past workshop to rate it once and optionally leave up to 500 characters. The host sees ratings and comments without names. The server links feedback to the seat. There are no public reviews, referral campaigns or automatic prompts by email.
+
+Roll out OpenBee_srv #42 and its additive migration first. No new switches or credentials. Older API responses omit the dashboard, tracking and feedback capabilities. Run the opt-in integration rehearsal only with both experiment branches or their merged versions, disposable databases and a dedicated local Redis process.
+
+Preview captures use fictional data. [Host dashboard](workshop-dashboard.png) · [Insights](workshop-insights.png) · [Student feedback](workshop-feedback.png)

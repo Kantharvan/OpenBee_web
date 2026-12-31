@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
-  guide?:Guide;
-  hostPhoto?:string;
-  passEmail?:'sent'|'unconfirmed';
-  preferences?:{mobile:string|null;futureWhatsapp:boolean;editable:boolean};
-  external?:boolean;
-  attendance?:boolean;
-  editRevision?:number;
-  contactAllowed?:boolean;
+  insights?: boolean;
+  feedbackStatus?: "sent" | "ready";
+  trackVisit?: boolean;
+  guide?: Guide;
+  hostPhoto?: string;
+  passEmail?: "sent" | "unconfirmed";
+  preferences?: {
+    mobile: string | null;
+    futureWhatsapp: boolean;
+    editable: boolean;
+  };
+  external?: boolean;
+  attendance?: boolean;
+  editRevision?: number;
+  contactAllowed?: boolean;
   mobileContactAllowed?: boolean;
   pass?: { name: string; code: string; qr: string };
   publicLink?: boolean;
@@ -43,9 +50,9 @@ export type Slot = {
   durationHours: number;
 };
 export type Seat = {
-  attendanceId?:string;
-  checkedInAt?:string|null;
-  whatsapp?:string|null;
+  attendanceId?: string;
+  checkedInAt?: string | null;
+  whatsapp?: string | null;
   mobile?: string;
   futureWhatsapp?: boolean;
   joinedAt: string;
@@ -120,9 +127,16 @@ export function useCheckInWindow(w: Workshop) {
     return () => clearTimeout(timer);
   }, [ends, next, now, w.attendance, w.cancelled]);
   if (!w.attendance || w.cancelled) return { available: false };
-  if (now < opens) return { available: false, note: "Check-in opens " + when(new Date(opens).toISOString()) };
+  if (now < opens)
+    return {
+      available: false,
+      note: "Check-in opens " + when(new Date(opens).toISOString()),
+    };
   if (now >= ends) return { available: false, note: "Check-in has ended." };
-  return { available: true, note: "Check-in is open. Scan a pass or find a participant by name." };
+  return {
+    available: true,
+    note: "Check-in is open. Scan a pass or find a participant by name.",
+  };
 }
 export const price = (fee: number) =>
   fee ? "₹" + fee + " per person" : "Free";
@@ -223,7 +237,10 @@ export const actions = {
 };
 export type ActionName = keyof typeof actions;
 export function directions(venue: string) {
-  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(venue.trim());
+  return (
+    "https://www.google.com/maps/dir/?api=1&destination=" +
+    encodeURIComponent(venue.trim())
+  );
 }
 
 export function options(w: Workshop, enabled: boolean): ActionName[] {
@@ -237,7 +254,9 @@ export function options(w: Workshop, enabled: boolean): ActionName[] {
     ];
   if (w.joined) return w.checkedIn ? [] : ["leave"];
   if (w.fee > 0) return [];
-  return enabled && w.open && w.going + (w.held ?? 0) < w.capacity ? ["join"] : [];
+  return enabled && w.open && w.going + (w.held ?? 0) < w.capacity
+    ? ["join"]
+    : [];
 }
 export function useWorkshop(request: Transport, id: string) {
   const [revision, refresh] = useState(0);
@@ -246,37 +265,79 @@ export function useWorkshop(request: Transport, id: string) {
   const [message, say] = useState("");
   const lock = useRef(false);
   const path = "/workshops/" + id;
-  const { data: w, previous, failed } = useRead<Workshop>(request, path, revision);
+  const {
+    data: w,
+    previous,
+    failed,
+  } = useRead<Workshop>(request, path, revision);
   const roster = useRead<Seat[]>(
     request,
     (w ?? previous)?.hosting && !(w ?? previous)?.draft ? path + "/roster" : "",
     revision,
   );
+  const visitor = useRef<string | undefined>(undefined);
+  const counted = useRef("");
+  useEffect(() => {
+    if (!w?.trackVisit || counted.current === path) return;
+    counted.current = path;
+    void visitIdentity(w.id)
+      .then(({ visitor: key, source }) => {
+        if (counted.current !== path) return;
+        visitor.current = key;
+        return request(path + "/visit", {
+          method: "POST",
+          body: { visitor: key, source },
+        });
+      })
+      .catch(() => {
+        /* A blocked analytics request must never prevent registration. */
+      });
+  }, [w, path, request]);
   function reload() {
     clearContact();
     setReview(undefined);
     refresh((n) => n + 1);
   }
-  const [phone,setPhone]=useState('');
-  const [consent,allow]=useState(false);
-  function clearContact(){setPhone('');allow(false)}
+  const [phone, setPhone] = useState("");
+  const [consent, allow] = useState(false);
+  function clearContact() {
+    setPhone("");
+    allow(false);
+  }
   async function confirm() {
     if (!review || lock.current) return;
-    const enabled = review === 'join' && w?.contactAllowed;
+    const enabled = review === "join" && w?.contactAllowed;
     const current = enabled && w?.mobileContactAllowed;
-    const number = phone.trim().replace(/[ -]/g, '').replace(/^\+91/, '');
-    const sharing = enabled && (consent || (current && phone.trim().length > 0));
+    const number = phone.trim().replace(/[ -]/g, "").replace(/^\+91/, "");
+    const sharing =
+      enabled && (consent || (current && phone.trim().length > 0));
     if (sharing && !/^[6-9]\d{9}$/.test(number)) {
-      say(current ? 'Enter a 10-digit Indian mobile number or clear the field and turn off WhatsApp.' : 'Enter a 10-digit Indian WhatsApp number or turn off sharing.');
+      say(
+        current
+          ? "Enter a 10-digit Indian mobile number or clear the field and turn off WhatsApp."
+          : "Enter a 10-digit Indian WhatsApp number or turn off sharing.",
+      );
       return;
     }
-    const contact = !sharing ? undefined : current
-      ? { mobile: '+91' + number, futureWhatsapp: consent }
-      : { whatsapp: '+91' + number, consent: true };
+    const contact = !sharing
+      ? undefined
+      : current
+        ? { mobile: "+91" + number, futureWhatsapp: consent }
+        : { whatsapp: "+91" + number, consent: true };
     lock.current = true;
     setBusy(true);
     try {
-      await request(path, { method: "PATCH", body: { action: review, ...(contact?{contact}:{}) } });
+      await request(path, {
+        method: "PATCH",
+        body: {
+          action: review,
+          visitor:
+            review === "join" && w?.trackVisit && counted.current === path
+              ? visitor.current
+              : undefined,
+          ...(contact ? { contact } : {}),
+        },
+      });
       say(
         {
           join: "Registration confirmed. No payment collected.",
@@ -301,7 +362,13 @@ export function useWorkshop(request: Transport, id: string) {
     w,
     refreshingTitle: previous?.title,
     failed,
-    say,roster,phone,setPhone,consent,allow,clearContact,
+    say,
+    roster,
+    phone,
+    setPhone,
+    consent,
+    allow,
+    clearContact,
     review,
     setReview,
     busy,
@@ -387,10 +454,32 @@ export function useHostTools(
   ] as const;
   const count = rows.filter((s) => s.checkedInAt).length;
   const needle = query.trim().toLowerCase();
-  const filtered = rows.filter((s) =>
-    [s.student.name, s.student.email, s.mobile, s.whatsapp].some((v) =>
-      v?.toLowerCase().includes(needle),
-    ),
+  const [remaining, filterRemaining] = useState(false);
+  const [release, selectRelease] = useState<Seat>();
+  async function remove() {
+    if (!release?.attendanceId || lock.current) return;
+    lock.current = true;
+    wait(true);
+    try {
+      await request(path + "/remove", {
+        method: "POST",
+        body: { attendanceId: release.attendanceId },
+      });
+      say(release.student.name + " removed. The old pass is no longer valid.");
+    } catch {
+      say("Removal not confirmed. Check the refreshed roster.");
+    } finally {
+      wait(false);
+      lock.current = false;
+      reload();
+    }
+  }
+  const filtered = rows.filter(
+    (s) =>
+      (!remaining || !s.checkedInAt) &&
+      [s.student.name, s.student.email, s.mobile, s.whatsapp].some((v) =>
+        v?.toLowerCase().includes(needle),
+      ),
   );
   async function check(input: { attendanceId: string } | { passId: string }) {
     if (lock.current) return;
@@ -497,6 +586,11 @@ export function useHostTools(
     fields,
     count,
     filtered,
+    remaining,
+    filterRemaining,
+    release,
+    selectRelease,
+    remove,
     check,
     save,
   };
@@ -536,24 +630,34 @@ export function usePassTools(w: Workshop, request: Transport) {
     w.preferences?.mobile?.replace(/^\+91/, "") ?? "",
   );
   const [opt, setOpt] = useState(!!w.preferences?.futureWhatsapp);
-  const [sent,setSent]=useState(false);
-  const passCode=w.pass?.code;
-  useEffect(()=>{
-    if(!passCode || w.passEmail!=='unconfirmed')return;
-    const controller=new AbortController();
-    let timer:ReturnType<typeof setTimeout>;
-    let attempts=0;
-    async function check(){
-      try{
-        const latest=await request<Workshop>('/workshops/'+w.id,{signal:controller.signal});
-        if(controller.signal.aborted||latest.pass?.code!==passCode)return;
-        if(latest.passEmail==='sent'){setSent(true);return;}
-        if(++attempts<2)timer=setTimeout(check,10000);
-      }catch{ /* Leave the neutral status until the next visit. */ }
+  const [sent, setSent] = useState(false);
+  const passCode = w.pass?.code;
+  useEffect(() => {
+    if (!passCode || w.passEmail !== "unconfirmed") return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
+    async function check() {
+      try {
+        const latest = await request<Workshop>("/workshops/" + w.id, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || latest.pass?.code !== passCode) return;
+        if (latest.passEmail === "sent") {
+          setSent(true);
+          return;
+        }
+        if (++attempts < 2) timer = setTimeout(check, 10000);
+      } catch {
+        /* Leave the neutral status until the next visit. */
+      }
     }
-    timer=setTimeout(check,4000);
-    return ()=>{clearTimeout(timer);controller.abort();};
-  },[passCode,request,w.id,w.passEmail]);
+    timer = setTimeout(check, 4000);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [passCode, request, w.id, w.passEmail]);
   const [message, say] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -565,21 +669,21 @@ export function usePassTools(w: Workshop, request: Transport) {
     setBusy(true);
     say("");
     try {
-      await request('/workshops/'+w.id+'/contact', {method:'PATCH',
-              body:
-                action === "remove"
-                  ? { remove: true }
-                  : { mobile: "+91" + mobile, futureWhatsapp: opt },
-            },
-      );
+      await request("/workshops/" + w.id + "/contact", {
+        method: "PATCH",
+        body:
+          action === "remove"
+            ? { remove: true }
+            : { mobile: "+91" + mobile, futureWhatsapp: opt },
+      });
       if (action === "remove") {
         setMobile("");
         setOpt(false);
       }
       say(
         action === "remove"
-            ? "Contact removed. Your spot is still saved."
-            : "Contact preferences saved.",
+          ? "Contact removed. Your spot is still saved."
+          : "Contact preferences saved.",
       );
     } catch (e) {
       say(e instanceof Error ? e.message : "Please try again.");
@@ -588,7 +692,16 @@ export function usePassTools(w: Workshop, request: Transport) {
       setBusy(false);
     }
   }
-  return { mobile, setMobile, opt, setOpt, message, busy, send, sent:sent||w.passEmail==='sent' };
+  return {
+    mobile,
+    setMobile,
+    opt,
+    setOpt,
+    message,
+    busy,
+    send,
+    sent: sent || w.passEmail === "sent",
+  };
 }
 export function useFeatured(
   request: Transport,
@@ -628,4 +741,138 @@ export function useFeatured(
     more: rows.filter((w) => w !== first).slice(0, 2),
     empty: Array.isArray(list.data) && !list.data.length,
   };
+}
+
+type InsightData = {
+  sources: { source: string; views: number; visitors: number }[];
+  converted: number;
+  reviews: { rating: number; feedback: string | null }[];
+};
+
+export function copyWorkshop(w: Workshop) {
+  return {
+    ...blank,
+    title: w.title,
+    category: w.category,
+    level: w.level,
+    description: w.description,
+    capacity: String(w.capacity),
+    minutes: String(w.minutes),
+    poster: w.poster ?? "",
+    venue: w.external ? w.venue : "",
+  };
+}
+
+export function useInsights(w: Workshop, request: Transport) {
+  const [version, retry] = useState(0);
+  const { data, failed } = useRead<InsightData>(
+    request,
+    w.insights ? "/workshops/" + w.id + "/insights" : "",
+    version,
+  );
+  const visitors = data?.sources.reduce((sum, s) => sum + s.visitors, 0) ?? 0;
+  const views = data?.sources.reduce((sum, s) => sum + s.views, 0) ?? 0;
+  const reviews = data?.reviews ?? [];
+  return {
+    data,
+    failed,
+    retry: () => retry((n) => n + 1),
+    visitors,
+    views,
+    reviews,
+    conversion:
+      visitors && data
+        ? Math.round((100 * data.converted) / visitors) + "%"
+        : "—",
+    average: reviews.length
+      ? (
+          reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+        ).toFixed(1)
+      : "—",
+  };
+}
+
+export function useFeedback(w: Workshop, request: Transport) {
+  const [rating, rate] = useState(0);
+  const [feedback, write] = useState("");
+  const [state, setState] = useState<"ready" | "busy" | "sent" | "error">(
+    "ready",
+  );
+  const lock = useRef(false);
+  async function send() {
+    if (!rating || lock.current) return;
+    lock.current = true;
+    setState("busy");
+    try {
+      await request("/workshops/" + w.id + "/feedback", {
+        method: "POST",
+        body: { rating, feedback: feedback.trim() || undefined },
+      });
+      setState("sent");
+    } catch {
+      lock.current = false;
+      setState("error");
+    }
+  }
+  return {
+    rating,
+    rate,
+    feedback,
+    write,
+    state,
+    send,
+    sent: w.feedbackStatus === "sent" || state === "sent",
+  };
+}
+
+export function useAttendanceStats(
+  w: Workshop,
+  total: number,
+  checked: number,
+) {
+  const [now, setNow] = useState(() => Date.now());
+  const start = Date.parse(w.startsAt);
+  const next = now < start ? start : start + w.minutes * 60000;
+  useEffect(() => {
+    if (now >= next) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.min(86400000, Math.max(1, next - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [next, now]);
+  const ended =
+    !w.cancelled && now >= Date.parse(w.startsAt) + w.minutes * 60000;
+  const pct = (value: number) =>
+    total ? Math.round((100 * value) / total) + "%" : "—";
+  return {
+    ended,
+    upcoming: Date.parse(w.startsAt) > now,
+    rate: pct(checked),
+    absent: pct(total - checked),
+    available: Math.max(0, w.capacity - total - (w.held ?? 0)),
+  };
+}
+
+export async function visitIdentity(id: string) {
+  const key = "ob.visit." + id;
+  let visitor = localStorage.getItem(key);
+  if (!visitor || !/^[a-f0-9]{32}$/.test(visitor)) {
+    visitor = crypto.randomUUID().replace(/-/g, "");
+    localStorage.setItem(key, visitor);
+  }
+  const tag = new URLSearchParams(location.search)
+    .get("utm_source")
+    ?.toLowerCase();
+  const host = document.referrer ? new URL(document.referrer).hostname : "";
+  const source =
+    tag === "instagram" || (!tag && /(^|\.)instagram\.com$/.test(host))
+      ? "Instagram"
+      : tag === "whatsapp" ||
+          (!tag && /(^|\.)(whatsapp\.com|wa\.me)$/.test(host))
+        ? "WhatsApp"
+        : tag || (host && host !== location.hostname)
+          ? "Other"
+          : "Direct";
+  return { visitor, source };
 }

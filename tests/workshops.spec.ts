@@ -4,6 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
+    insights:false,feedback:false,track:false,visitor:'',conversion:'',
     recovery:false,
     writes: [] as string[], tools:false, mobileContact:false, checked:false, contact:undefined as unknown,
     joined: false,
@@ -107,7 +108,24 @@ async function setup(page: Page, role = "student", enabled = true) {
         expect(route.request().postDataJSON()).toEqual({remove:true});
         state.writes.push('remove');return send({updated:true});
       }
+      if(path.endsWith('/insights'))return send({converted:1,sources:[{source:'Instagram',visitors:4,views:6}],reviews:[{rating:5,feedback:'Loved the warmup'}]});
+      if(path.endsWith('/remove')){
+        expect(route.request().postDataJSON()).toEqual({attendanceId:id});
+        state.writes.push('release');
+        return send({ok:true});
+      }
+      if(path.endsWith('/feedback')){
+        expect(route.request().postDataJSON()).toEqual({rating:4,feedback:'Great class'});
+        return send({},state.fail?409:201);
+      }
+      if(path.endsWith('/visit')){
+        const body=route.request().postDataJSON();
+        expect(body).toEqual({visitor:expect.any(String),source:mobile?'App':'WhatsApp'});
+        state.visitor=body.visitor;
+        return send({ok:true});
+      }
       const item = {
+        insights:state.insights,feedbackStatus:state.feedback?'ready':undefined,trackVisit:state.track&&!state.joined,
         ...(state.recovery?{guide:{bio:'Dance instructor',bring:'Water bottle',instagram:'openbee_'},passEmail:'sent',preferences:{mobile:'+919123456789',editable:true,futureWhatsapp:true}}:{}),
         poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
@@ -167,6 +185,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         );
       if (path === "/workshops/" + id) {
         if (route.request().method() === "PATCH") {
+          state.conversion=route.request().postDataJSON().visitor;
           state.contact=route.request().postDataJSON().contact;
           const { action } = route.request().postDataJSON();
           state.writes.push(action);
@@ -1261,14 +1280,86 @@ test("public workshop header shares only the invitation and the venue opens maps
  await expect(page.getByRole("link",{name:"Community Hall"})).toHaveAttribute("href",/destination=Community%20Hall/);
  await expect(page.getByText("Meet your instructor")).toHaveCount(1);
 });
-test("directory opens invitation and Schedule returns the attendee to their pass",async({page})=>{
- const state=await setup(page);state.passEnabled=state.publicLink=true;
- await page.goto("/workshops");
- await page.getByRole("link",{name:/Jazz basics/}).first().click();
- await expect(page.getByRole("button",{name:"Register",exact:true})).toBeVisible();
- state.joined=true;
- await page.goto("/dashboard/bookings");
- await page.getByRole("link",{name:/Jazz basics/}).click();
- await expect(page.getByText("Your workshop pass")).toBeVisible();
- await expect(page.getByRole("button",{name:"Share workshop"})).toHaveCount(1);
+test("directory opens invitation and Schedule returns the attendee to their pass", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.passEnabled = state.publicLink = true;
+  await page.goto("/workshops");
+  await page
+    .getByRole("link", { name: /Jazz basics/ })
+    .first()
+    .click();
+  await expect(page.getByRole("button", { name: "Register", exact: true })).toBeVisible();
+  state.joined = true;
+  await page.goto("/dashboard/bookings");
+  await page.getByRole("link", { name: /Jazz basics/ }).click();
+  await expect(page.getByText("Your workshop pass")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share workshop" })).toHaveCount(1);
+});
+
+test("host insights and duplication never copy registrations or publish automatically", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  state.insights = true;
+  await page.goto(detail);
+  await page.getByText("Insights & feedback", { exact: true }).click();
+  await expect(page.getByText("25%", { exact: true })).toBeVisible();
+  await expect(page.getByText("Loved the warmup")).toBeVisible();
+  await click(page, "Workshop details");
+  await expect(page.getByText("About the workshop", { exact: true })).toBeVisible();
+  await click(page, "Back to roster");
+  await click(page, "Duplicate workshop");
+  await expect(page.getByLabel("Workshop title", { exact: true })).toHaveValue("Jazz basics");
+  await expect(page.getByText(/No registrations are copied/)).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
+test("host can back out of releasing a seat and must confirm removal", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  state.insights = true;
+  await page.goto(detail);
+  await click(page, "Only those not checked in");
+  await click(page, "Remove participant");
+  await click(page, "Keep registration");
+  expect(state.writes).toEqual([]);
+  await click(page, "Remove participant");
+  await click(page, "Confirm removal");
+  await expect(page.getByText(/old pass is no longer valid/)).toBeVisible();
+  expect(state.writes).toEqual(["release"]);
+});
+
+test("private feedback requires a rating and recovers from a failed send", async ({ page }) => {
+  const state = await setup(page);
+  state.joined = true;
+  state.checked = true;
+  state.feedback = true;
+  state.startsAt = "2024-01-10T11:30:00Z";
+  state.fail = true;
+  await page.goto(detail);
+  await expect(page.getByRole("button", { name: "Send feedback" })).toBeDisabled();
+  await click(page, "4 out of 5");
+  await page.getByPlaceholder(/Optional · up to/).fill("Great class");
+  await click(page, "Send feedback");
+  await expect(page.getByText(/Couldn’t confirm feedback/)).toBeVisible();
+  state.fail = false;
+  await click(page, "Send feedback");
+  await expect(page.getByText(/Thanks for sharing/)).toBeVisible();
+  await expect(page.getByText("Insights & feedback")).toHaveCount(0);
+});
+
+test("visit attribution survives registration without leaking contact information", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.track = true;
+  await page.goto(detail + (mobile ? "&" : "?") + "utm_source=whatsapp");
+  await expect.poll(() => state.visitor).toMatch(/^[0-9a-f]{32}$/);
+  await click(page, "Register");
+  await click(page, "Confirm registration");
+  await expect(page.getByText(/Registration confirmed/)).toBeVisible();
+  expect(state.conversion).toBe(state.visitor);
 });

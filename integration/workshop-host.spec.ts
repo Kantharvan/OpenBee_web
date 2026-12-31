@@ -121,6 +121,10 @@ test("free workshop with real registration, reschedule and arrival", async ({
     if (supportsMobile) {
       await expect(page.getByText(/Opted in to future workshop updates/)).toBeVisible();
     }
+    await page.getByText('Insights & feedback', { exact: true }).click();
+    await expect(page.getByText(/1 of 2 tracked browsers/)).toBeVisible();
+    await expect(page.getByText('50%', { exact: true })).toBeVisible();
+    await page.getByText('Insights & feedback', { exact: true }).click();
     await click(page, 'Edit workshop');
     await page
       .getByLabel("Date (")
