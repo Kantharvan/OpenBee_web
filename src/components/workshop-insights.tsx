@@ -172,7 +172,7 @@ export function Insights({ w }: { w: Workshop }) {
               </p>
             ) : (
               <p className={t.textSecondary}>
-                Checked-in participants can rate this workshop after it ends.
+                Checked-in participants can rate the workshop when you request feedback or after it ends.
               </p>
             )}
             {h.reviews.map((r, i) => (

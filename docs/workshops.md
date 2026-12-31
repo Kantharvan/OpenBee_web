@@ -151,3 +151,13 @@ Checked-in participants can open a past workshop to rate it once and optionally 
 Roll out OpenBee_srv #42 and its additive migration first. No new switches or credentials. Older API responses omit the dashboard, tracking and feedback capabilities. Run the opt-in integration rehearsal only with both experiment branches or their merged versions, disposable databases and a dedicated local Redis process.
 
 Preview captures use fictional data. [Host dashboard](workshop-dashboard.png) · [Insights](workshop-insights.png) · [Student feedback](workshop-feedback.png)
+
+### Request feedback at the venue
+
+With host and attendance access, open a workshop and choose **Request feedback** after the first check-in. This immediately enables private feedback for checked-in attendees, even before the scheduled end. The scheduled end still opens feedback automatically. Done hides the shared QR and refreshes the dashboard. It never closes feedback. There are no email prompts.
+
+The QR points to the same workshop with `?feedback=1`. It contains no seat ID or credentials. Phone cameras open the website, including on phones without the app. A signed-out visitor must sign in with the account used for attendance. The server rejects unchecked and duplicate submissions. Keep ratings and comments off the display screen while presenting the code.
+
+The count shows responses out of checked-in participants. Poll every five seconds only while displaying the board in the foreground. A lost connection displays the last known count with a reconnecting message. Deploy the backend and additive `202612310002_feedback_open` migration, then the web feedback route before distributing the mobile change.
+
+[Phone QR](workshop-feedback-qr.png) · [Laptop QR](workshop-feedback-laptop.png). These screenshots use a sample workshop and do not accept responses.

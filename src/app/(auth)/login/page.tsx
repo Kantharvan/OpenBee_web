@@ -19,6 +19,7 @@ function rememberWorkshop(path:string){
 }
 function LoginContent() {
   const next = studioReturnPath(useSearchParams().get("next"));
+  const feedback = next?.startsWith("/workshops/") && next.endsWith("?feedback=1");
   const [phone, setPhone] = useState("");
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ function LoginContent() {
       const { user, isNewUser } = await googleAuth(
         credentialResponse.credential,
       );
-      if(next?.startsWith("/workshops/")){
+      if (!feedback && next?.startsWith("/workshops/")) {
         rememberWorkshop(next);
         const name=user.name?.trim();
         if(!user.role && name && name!=="User" && name.length<=100){
@@ -102,14 +103,15 @@ function LoginContent() {
 
   return (
     <AuthShell
-      title={next?.startsWith("/workshops/") ? "Join the workshop" : "A space is waiting for you"}
+      title={feedback ? "Workshop feedback" : next?.startsWith("/workshops/") ? "Join the workshop" : "A space is waiting for you"}
       description={
+        feedback ? "Sign in with the account you used to check in. You’ll return directly to feedback." :
         next?.startsWith("/workshops/") ? "Sign in to return to your workshop and review registration." : next?.startsWith("/studios/")
           ? "Sign in to continue your booking. Your selected time will be checked again."
           : "Sign in to book spaces and manage your sessions."
       }
     >
-      {next?.startsWith("/workshops/")&&<ReturnCard path={next}/>}
+      {!feedback&&next?.startsWith("/workshops/")&&<ReturnCard path={next}/>}
       {otpLogin && (
       <form onSubmit={handleSendOTP} className="flex flex-col gap-4">
         <div

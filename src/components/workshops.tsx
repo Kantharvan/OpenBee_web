@@ -4,6 +4,7 @@ import {visitIdentity,guidePayload,type Guide} from "@/lib/workshops";
 import {createPortal} from "react-dom";
 import { InfoLinks } from "@/components/ui/info-links";
 import { Cover, Schedule, WorkshopTime, hints, presets, Availability } from '@/components/workshop-design';
+import {FeedbackBoard,FeedbackEntry} from './feedback-board';
 import {Feedback,Insights} from "./workshop-insights";
 import { HostTools } from './workshop-host';
 import { workshopCalendar } from "@/lib/workshop-calendar";
@@ -51,8 +52,9 @@ export function WorkshopLink({ personal = false }: { personal?: boolean }) {
 }
 export function WorkshopPage({
   id,
-  invite,
+  invite,feedback,
 }: {
+  feedback?:boolean;
   id?: string;
   invite?: Workshop | null;
 }) {
@@ -74,7 +76,7 @@ export function WorkshopPage({
         className="mx-auto w-full max-w-2xl p-5 pb-10 space-y-5 break-words"
         key={(user?.id ?? "guest") + String(detailKey) + (id ?? "")}
       >
-        {invite && !user ? (
+        {feedback&&id ? (isLoading?<p>Opening feedback…</p>:<FeedbackEntry id={id} signedIn={!!user}/>) : invite && !user ? (
           <Invite w={invite} slot={shareSlot} />
         ) : isLoading || (!id && !resolved) ? (
           <p>Loading…</p>
@@ -933,6 +935,7 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
           )}
           {!w.insights&&w.hosting&&hosting&&workshops&&!w.fee&&<button className="button-secondary" onClick={()=>{duplicate(true);window.scrollTo(0,0)}}>Duplicate workshop</button>}
           </>}
+          {w.feedbackWindow&&!showDetails&&(w.feedbackWindow==='open'||roster.data?.some(s=>s.checkedInAt))&&<FeedbackBoard w={w} reload={reload}/>}
           {w.insights&&!showDetails&&<Insights w={w}/>}
           {w.hosting && !w.draft && (!w.insights||!showDetails) && (
             <section className="space-y-3">

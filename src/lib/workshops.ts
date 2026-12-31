@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
+  feedbackWindow?: "open" | "scheduled";
   insights?: boolean;
   feedbackStatus?: "sent" | "ready";
   trackVisit?: boolean;
@@ -875,4 +876,75 @@ export async function visitIdentity(id: string) {
           ? "Other"
           : "Direct";
   return { visitor, source };
+}
+
+type Progress = { responses: number; checkedIn: number };
+type Board = Progress & { qr: string; url: string };
+
+export function useFeedbackBoard(
+  id: string,
+  request: Transport,
+  active: boolean,
+) {
+  const [board, setBoard] = useState<Board>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [stale, setStale] = useState(false);
+  const lock = useRef(false);
+  const path = "/workshops/" + id;
+  const showing = !!board;
+  async function open() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const data = await request<Board>(path + "/request-feedback", {
+        method: "POST",
+        body: {},
+      });
+      if (!data.qr?.startsWith("data:image/png;base64,"))
+        throw Error("Missing QR");
+      setBoard(data);
+      setStale(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
+  useEffect(() => {
+    if (!showing || !active) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const result = await request<Progress>(path + "/feedback-progress", {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setBoard((prev) =>
+          prev
+            ? {
+                ...prev,
+                responses: result.responses,
+                checkedIn: result.checkedIn,
+              }
+            : prev,
+        );
+        setStale(false);
+      } catch {
+        if (!controller.signal.aborted) setStale(true);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 5000);
+      }
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [showing, active, path, request]);
+  return { board, open, busy, failed, stale, close: () => setBoard(undefined) };
 }

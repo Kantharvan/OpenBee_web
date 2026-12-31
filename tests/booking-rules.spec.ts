@@ -122,3 +122,10 @@ test("calendar reminders skip expired alerts and contain no private pass", async
   expect(calendar("2035-01-03T06:00:00Z")).not.toContain("TRIGGER:-PT1440M");
   expect(calendar("2035-01-03T11:00:00Z")).not.toContain("BEGIN:VALARM");
 });
+
+test("only the explicit workshop feedback destination survives sign-in", () => {
+  const path="/workshops/8a177418-ab70-42a0-a8a3-11492a132c88?feedback=1";
+  expect(studioReturnPath(path)).toBe(path);
+  for(const target of [path+"&next=https://example.org",path+"#other","//example.org"+path,path.replace("workshops","sessions")])
+    expect(studioReturnPath(target)).toBeNull();
+});

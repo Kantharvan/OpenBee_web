@@ -1,3 +1,4 @@
+import jsQR from "jsqr";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -96,14 +97,24 @@ test("free workshop with real registration, reschedule and arrival", async ({
     );
     await attendee.goto(page.url());
     await click(attendee, "Register");
-    const mobileField = attendee.getByLabel('Mobile number (optional)', { exact: true });
-    await expect(mobileField.or(attendee.getByRole('checkbox', { name: /Share my WhatsApp/ }))).toBeVisible();
+    const mobileField = attendee.getByLabel("Mobile number (optional)", {
+      exact: true,
+    });
+    await expect(
+      mobileField.or(
+        attendee.getByRole("checkbox", { name: /Share my WhatsApp/ }),
+      ),
+    ).toBeVisible();
     const supportsMobile = await mobileField.isVisible();
     if (supportsMobile) {
-      await mobileField.fill('9876543210');
-      await attendee.getByRole('checkbox', { name: /Send me WhatsApp/ }).click();
+      await mobileField.fill("9876543210");
+      await attendee
+        .getByRole("checkbox", { name: /Send me WhatsApp/ })
+        .click();
     } else {
-      await attendee.getByRole("checkbox", { name: /Share my WhatsApp/ }).check();
+      await attendee
+        .getByRole("checkbox", { name: /Share my WhatsApp/ })
+        .check();
       await attendee
         .getByLabel("WhatsApp number", { exact: true })
         .fill("9876543210");
@@ -115,17 +126,21 @@ test("free workshop with real registration, reschedule and arrival", async ({
     await guest.reload();
     await expect(guest.getByText("Full", { exact: true })).toBeVisible();
     await expect(login).toHaveCount(0);
-    await expect(attendee.getByRole('button',{name:'Withdraw'})).toHaveCount(0);
+    await expect(
+      attendee.getByRole("button", { name: "Withdraw" }),
+    ).toHaveCount(0);
     await click(page, "Refresh roster");
     await expect(page.getByText(/919876543210/)).toBeVisible();
     if (supportsMobile) {
-      await expect(page.getByText(/Opted in to future workshop updates/)).toBeVisible();
+      await expect(
+        page.getByText(/Opted in to future workshop updates/),
+      ).toBeVisible();
     }
-    await page.getByText('Insights & feedback', { exact: true }).click();
+    await page.getByText("Insights & feedback", { exact: true }).click();
     await expect(page.getByText(/1 of 2 tracked browsers/)).toBeVisible();
-    await expect(page.getByText('50%', { exact: true })).toBeVisible();
-    await page.getByText('Insights & feedback', { exact: true }).click();
-    await click(page, 'Edit workshop');
+    await expect(page.getByText("50%", { exact: true })).toBeVisible();
+    await page.getByText("Insights & feedback", { exact: true }).click();
+    await click(page, "Edit workshop");
     await page
       .getByLabel("Date (")
       .fill(new Date(Date.parse(ist) + 60000).toISOString().slice(0, 10));
@@ -177,6 +192,42 @@ test("free workshop with real registration, reschedule and arrival", async ({
     await expect(
       page.getByRole("button", { name: "Edit workshop" }),
     ).toHaveCount(0);
+    await click(page, "Request feedback");
+    await expect(page.getByText("0 of 1 responses")).toBeVisible();
+    const pixels = await page
+      .getByAltText("Shared workshop feedback QR code")
+      .evaluate(async (node) => {
+        const image = node as HTMLImageElement;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 245;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0, 245, 245);
+        return Array.from(context.getImageData(0, 0, 245, 245).data);
+      });
+    const decoded = jsQR(Uint8ClampedArray.from(pixels), 245, 245);
+    const target = new URL(decoded!.data);
+    expect(target.origin).toBe("https://openbee.in");
+    expect(target.pathname + target.search).toBe(
+      new URL(page.url()).pathname + "?feedback=1",
+    );
+    // Keep this rehearsal isolated. Only the origin changes.
+    await attendee.goto(target.pathname + target.search);
+    await click(attendee, "5 out of 5");
+    await attendee
+      .getByPlaceholder(/Optional · up to/)
+      .fill("Loved the choreography");
+    await click(attendee, "Send feedback");
+    await expect(attendee.getByText(/Thanks for sharing/)).toBeVisible();
+    await expect(page.getByText("1 of 1 responses")).toBeVisible({
+      timeout: 12000,
+    });
+    await expect(page.getByText("Loved the choreography")).toHaveCount(0);
+    await click(page, "Done");
+    await page.getByText("Insights & feedback", { exact: true }).click();
+    await expect(page.getByText("Loved the choreography")).toBeVisible();
+    await attendee.reload();
+    await expect(attendee.getByText(/Thanks for sharing/)).toBeVisible();
   } finally {
     await guest.close();
     await attendee.close();
