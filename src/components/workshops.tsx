@@ -1,9 +1,11 @@
 "use client";
 import {GuideForm,Prepare,PassTools,Instructor} from "./workshop-extras";
-import {guidePayload,type Guide} from "@/lib/workshops";
+import {visitIdentity,guidePayload,type Guide} from "@/lib/workshops";
 import {createPortal} from "react-dom";
 import { InfoLinks } from "@/components/ui/info-links";
 import { Cover, Schedule, WorkshopTime, hints, presets, Availability } from '@/components/workshop-design';
+import {FeedbackBoard,FeedbackEntry} from './feedback-board';
+import {Feedback,Insights} from "./workshop-insights";
 import { HostTools } from './workshop-host';
 import { workshopCalendar } from "@/lib/workshop-calendar";
 import { usePayments } from "@/lib/workshop-payments";
@@ -24,7 +26,7 @@ import {
   directions,
   useStudioSearch,
   type WorkshopRequest,
-  blank,
+  blank,copyWorkshop,
   labels,
   options,
   payload,
@@ -50,8 +52,9 @@ export function WorkshopLink({ personal = false }: { personal?: boolean }) {
 }
 export function WorkshopPage({
   id,
-  invite,
+  invite,feedback,
 }: {
+  feedback?:boolean;
   id?: string;
   invite?: Workshop | null;
 }) {
@@ -59,6 +62,12 @@ export function WorkshopPage({
   const { workshops, resolved } = useFeatures();
   // Keep the first detail request alive while flags load. Actions still use real access.
   const [shareSlot,slot]=useState<HTMLDivElement|null>(null);
+  const tracked=useRef('');
+  useEffect(()=>{
+    if(isLoading||user||!invite?.trackVisit||tracked.current===invite.id)return;
+    tracked.current=invite.id;
+    void visitIdentity(invite.id).then(body=>apiRequest('/workshops/'+invite.id+'/visit',{method:'POST',body})).catch(()=>{});
+  },[isLoading,user,invite]);
   const detailKey = id && !resolved ? true : workshops;
   return (
     <>
@@ -67,7 +76,7 @@ export function WorkshopPage({
         className="mx-auto w-full max-w-2xl p-5 pb-10 space-y-5 break-words"
         key={(user?.id ?? "guest") + String(detailKey) + (id ?? "")}
       >
-        {invite && !user ? (
+        {feedback&&id ? (isLoading?<p>Opening feedback…</p>:<FeedbackEntry id={id} signedIn={!!user}/>) : invite && !user ? (
           <Invite w={invite} slot={shareSlot} />
         ) : isLoading || (!id && !resolved) ? (
           <p>Loading…</p>
@@ -158,6 +167,7 @@ function Cards({ title, rows }: { title: string; rows: Workshop[] }) {
           <p>
             {w.hosting ? "Hosting · " : ""}
             {status(w)}
+            {w.feedbackStatus==='ready'?' · Rate this workshop':w.feedbackStatus==='sent'?' · Feedback sent':''}
           </p>
         </Link>
       ))}
@@ -183,15 +193,15 @@ async function resize(file: File) {
     image.close();
   }
 }
-function Create() {
+function Create({source}:{source?:Workshop}) {
   const { paidHosting } = useFeatures();
   const { user } = useAuth();
   const [mode, choose] = useState("external");
   const [studio, select] = useState<Studio>();
   const [request, reserve] = useState<WorkshopRequest>();
   const studios = useStudioSearch<Studio>(apiRequest, mode === "new");
-  const [d, set] = useState(blank);
-  const [guide,setGuide]=useState<Guide>({});
+  const [d, set] = useState(()=>source?copyWorkshop(source):blank);
+  const [guide,setGuide]=useState<Guide>(source?.guide??{});
   const [busy, wait] = useState(false);
   const [error, say] = useState("");
   const [unknown, check] = useState(false);
@@ -531,6 +541,8 @@ function Poster({ data }: { data: string }) {
   );
 }
 function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
+  const [showDetails,showDetailsTab]=useState(false);
+  const [copy,duplicate]=useState(false);
   const { user } = useAuth();
   const { workshops, hosting, resolved: accessResolved } = useFeatures();
   const {
@@ -719,6 +731,12 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
       </section>
     </dialog>
   );
+  if(copy && w?.hosting && hosting && workshops)return <>
+    <button className={t.link} onClick={()=>duplicate(false)}>Back to original</button>
+    <h1 className="text-3xl font-bold">Duplicate workshop</h1>
+    <p>Choose a fresh date or studio booking. No registrations are copied. Review before publishing.</p>
+    <Create source={w}/>
+  </>;
   if (w && !user && w.publicLink) return <Invite w={w} slot={slot} />;
   return (
     <>
@@ -726,7 +744,7 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
       {!joining &&
         message &&
         (!ticket || !message.startsWith("Registration confirmed")) && (
-          <p role="status">{message}</p>
+          <p role="status" className="rounded-2xl p-4 font-semibold bg-bg-input">{message}</p>
         )}
       {!w || !user ? (
         failed || !!w ? (
@@ -747,6 +765,17 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
         )
       ) : (
         <>
+          {w.insights&&<header className="space-y-3">
+            <p className="eyebrow">Host dashboard · {status(w)}</p>
+            <h1 className="text-4xl tracking-tight font-extrabold">{w.title}</h1>
+            <p className="text-text-secondary">{when(w.startsAt)}</p>
+            <div className="flex items-center gap-x-5 flex-wrap">
+              <button className={t.link+' py-2'} disabled={busy} onClick={()=>{setReview(undefined);showDetailsTab(!showDetails)}}>{showDetails?'Back to roster':'Workshop details'}</button>
+              {hosting&&workshops&&!w.fee&&<button className={t.link+' py-2'} onClick={()=>{duplicate(true);window.scrollTo(0,0)}}>Duplicate workshop</button>}
+            </div>
+          </header>}
+          {w.insights&&!showDetails&&w.publicLink&&slot&&createPortal(<ShareInvite w={w}/>,slot)}
+          {(!w.insights||showDetails)&&<>
           {w.joined && !w.pass && options(w, workshops).includes("leave") && (
             <h2 className="text-3xl font-extrabold">You’re in! 🎉</h2>
           )}
@@ -758,6 +787,8 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
               <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
               {(w.guide?.bio||w.guide?.instagram||w.hostPhoto)&&<Instructor w={w}/>}
               <Schedule w={w} />
+          {w.feedbackStatus&&<Feedback w={w}/>}
+
               {!canJoin && (
                 <div className="border-t border-border pt-4">
                   <Availability w={w} />
@@ -902,14 +933,18 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
               </button>
             </div>
           )}
-          {w.hosting && !w.draft && (
+          {!w.insights&&w.hosting&&hosting&&workshops&&!w.fee&&<button className="button-secondary" onClick={()=>{duplicate(true);window.scrollTo(0,0)}}>Duplicate workshop</button>}
+          </>}
+          {w.feedbackWindow&&!showDetails&&(w.feedbackWindow==='open'||roster.data?.some(s=>s.checkedInAt))&&<FeedbackBoard w={w} reload={reload}/>}
+          {w.insights&&!showDetails&&<Insights w={w}/>}
+          {w.hosting && !w.draft && (!w.insights||!showDetails) && (
             <section className="space-y-3">
-              <h2 className="text-xl font-semibold">
+              <div className="flex justify-between items-center"><h2 className="text-xl font-semibold">
                 Participants ({w.going})
               </h2>
               <button className={t.link} onClick={reload}>
                 Refresh roster
-              </button>
+              </button></div>
               {!roster.data && !roster.failed && (
                 <p role="status">Loading participants…</p>
               )}

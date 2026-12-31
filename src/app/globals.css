@@ -1632,3 +1632,46 @@ html:has(.registration-sheet[open]) { overflow: hidden; }
 .workshop-invite:has(.long-workshop-title) > div { width: 66%; }
 .workshop-invite:has(.long-workshop-title)::before { width: 43%; }
 .workshop-invite .long-workshop-title { font-size: clamp(1.4rem, 6.5vw, 2.6rem); overflow-wrap: anywhere; }
+
+.feedback-display[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+}
+.feedback-layout {
+  margin: auto;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(26px, env(safe-area-inset-bottom));
+  width: min(100%, 960px);
+  min-height: 100%;
+  display: grid;
+  align-content: space-between;
+  gap: 18px;
+}
+.feedback-layout h2 { font-size: clamp(30px, 4.6vw, 54px); line-height: 1.04; text-wrap: balance; }
+.feedback-qr {
+  width: clamp(192px, min(84vw, 51dvh), 560px);
+  margin: auto;
+  overflow: hidden;
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 0 0 5px var(--color-brand);
+}
+.feedback-qr img { width: 100%; display: block; }
+@media (orientation: landscape) and (min-width: 640px) {
+  .feedback-layout { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1.3fr 1fr; gap: 28px; }
+  .feedback-layout header { grid-column: 1 / -1; }
+  .feedback-layout section { align-self: end; }
+  .feedback-layout [role=status] { align-self: start; }
+  .feedback-qr { grid-column: 2; grid-row: 2 / 4; width: min(42vw, 68dvh, 435px); }
+}
+@media (max-height: 620px) {
+  .feedback-layout { gap: 10px; padding-block: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-bottom)); }
+  .feedback-layout h2 { font-size: 27px; }
+}

@@ -1,6 +1,9 @@
 import { WorkshopPage } from "@/components/workshops";
 import { publicWorkshop } from "./public";
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ feedback?: string | string[] }>;
+};
 export async function generateMetadata({ params }: Props) {
   const { id } = await params,
     w = await publicWorkshop(id);
@@ -28,10 +31,15 @@ export async function generateMetadata({ params }: Props) {
     },
   };
 }
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { id } = await params;
+  const feedback = (await searchParams).feedback === "1";
   return /^[a-f0-9-]{36}$/i.test(id) ? (
-    <WorkshopPage id={id} invite={await publicWorkshop(id)} />
+    <WorkshopPage
+      id={id}
+      feedback={feedback}
+      invite={feedback ? null : await publicWorkshop(id)}
+    />
   ) : (
     <p>Invalid workshop link</p>
   );

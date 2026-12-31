@@ -137,3 +137,27 @@ Attendees can save the private QR offline and edit or remove contact choices. Th
 Use explicit button shapes, underlined text and accent colors for actions. Do not append decorative diagonal arrows to links.
 
 The web sign-in page keeps a validated workshop return path and shows a browser handoff for Instagram and Facebook. Losing browser storage falls back to opening the invite manually. PDF or print access is not needed for the PNG download.
+
+### Workshop host dashboard and feedback
+
+Start from **My workshops**. A managed workshop opens at its roster with the current headcount and check-in window. Workshop details opens the invitation and registration controls. Editing still requires the server's editable revision. Duplicate workshop copies a free event into the existing form with its guide and poster. It clears the date, time and studio booking. Review the new booking or venue and publish explicitly. No attendees, check-ins or feedback are copied.
+
+Only those not checked in filters the roster at the door. Removing someone requires confirmation and releases an unpaid, unchecked seat before the start. A removed attendee can sign up again. No walk-ins or waiting list. The attendance rate uses the current roster. No-shows appear after the end and depend on recorded arrivals.
+
+Under **Insights & feedback**, visitors are estimates based on a random browser or installation identifier scoped to one workshop. Source is first touch. Use the Instagram and WhatsApp links to tag campaigns. Apps often suppress referrers, so untagged traffic may look direct. Conversion counts distinct visitors with a successful free registration, including those who subsequently left. Blocking local storage or analytics can lower reported totals without blocking registration.
+
+Checked-in participants can open a past workshop to rate it once and optionally leave up to 500 characters. The host sees ratings and comments without names. The server links feedback to the seat. There are no public reviews, referral campaigns or automatic prompts by email.
+
+Roll out OpenBee_srv #42 and its additive migration first. No new switches or credentials. Older API responses omit the dashboard, tracking and feedback capabilities. Run the opt-in integration rehearsal only with both experiment branches or their merged versions, disposable databases and a dedicated local Redis process.
+
+Preview captures use fictional data. [Host dashboard](workshop-dashboard.png) · [Insights](workshop-insights.png) · [Student feedback](workshop-feedback.png)
+
+### Request feedback at the venue
+
+With host and attendance access, open a workshop and choose **Request feedback** after the first check-in. This immediately enables private feedback for checked-in attendees, even before the scheduled end. The scheduled end still opens feedback automatically. Done hides the shared QR and refreshes the dashboard. It never closes feedback. There are no email prompts.
+
+The QR points to the same workshop with `?feedback=1`. It contains no seat ID or credentials. Phone cameras open the website, including on phones without the app. A signed-out visitor must sign in with the account used for attendance. The server rejects unchecked and duplicate submissions. Keep ratings and comments off the display screen while presenting the code.
+
+The count shows responses out of checked-in participants. Poll every five seconds only while displaying the board in the foreground. A lost connection displays the last known count with a reconnecting message. Deploy the backend and additive `202612310002_feedback_open` migration, then the web feedback route before distributing the mobile change.
+
+[Phone QR](workshop-feedback-qr.png) · [Laptop QR](workshop-feedback-laptop.png). These screenshots use a sample workshop and do not accept responses.
