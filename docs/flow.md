@@ -93,3 +93,7 @@ Phone sign-in uses OpenBee’s server-side MSG91 widget integration. The pending
 Visitors can reach /about, /contact, /privacy, /terms and /cancellation from studio discovery, workshops and sign-in. The registration review opens privacy and cancellation in a separate tab so the attendee can keep the partially completed form. These static pages require no login or backend data. Contact links open the visitor's email app. They do not submit a request automatically.
 
 Before publishing, the operator should review the business identity, data uses, retention practices and cancellation terms. Confirm messages actually arrive at hello@openbee.in and workshops@openbee.in. Revisit the free-only cancellation language before accepting live payments. No new consent collection, tracking or paid service is introduced.
+
+### Paid workshop return
+
+Review the fee and optional phone sharing, then press Pay to open Razorpay Standard Checkout on the workshop page. After payment, verified registration shows a single fee confirmation above the QR pass. On an interrupted payment check the existing attempt before paying again. Full and closed invitations offer sign-in for existing pass holders. My workshops lists current and upcoming sessions before past or cancelled ones.

@@ -44,9 +44,17 @@ Explore workshops from /studios or open /workshops from the workspace. Invite li
 
 Apply migration 202612160002_workshop_drafts along with the workshop tables. POST /workshops/request takes the workshop fields plus studioId, dateTime and durationHours. It returns the private draft ID and booking. PATCH /workshops/:id with action publish checks host ownership, the feature setting, venue eligibility, future time and confirmed booking again. Drafts are private, including after approval. The host can resume on either client after submission. Unsaved form edits before sending stay on the current screen.
 
+## Web Standard Checkout
+
+Deploy the API and additive migration `202701020002_standard_checkout` first. In each corresponding Razorpay mode, enable **order.paid** on the existing signed workshop webhook and keep **payment_link.paid** for mobile and older holds. Verify automatic capture and the correct website before releasing web. Run a test-mode rehearsal in development first. Roll back the web client first if necessary and retain the API, webhook events and credentials for outstanding attempts.
+
+On web, POST `/workshops/:id/payments` with the normal confirmation plus `checkout: "standard"`. New orders use the attempt UUID as receipt. The response contains a public key ID, order ID, currency, amount in paise and hold expiry. The web SDK opens in place. A supplied contact can prefill Razorpay on that page. No WhatsApp consent or private API keys go into Checkout. A mobile client continues to create Payment Links. Never create a second order or link for an existing hold.
+
+Send only the three Razorpay handler fields to authenticated POST `/workshops/:id/payments/:attemptId/verify`. The API checks the student, stored order ID and HMAC, then fetches the order and payments. Only a matching INR capture for the full fee can grant a seat. Webhook and status reconciliation use the same locked seat assignment. The web client retries pending verification briefly, with Check payment status available after interruption. A late capture goes to host review. A bank settlement is separate from payment capture.
+
 ## Live Razorpay checkout
 
-Deploy migration `202701020001_live_checkout` and compatible clients before configuring production. Verify merchant approval for the website and settlement bank first. Set `PAID_WORKSHOP_HOST_ID` to the single authorized host UUID. Configure a live `payment_link.paid` webhook at `POST /api/v1/workshops/razorpay/webhook` on the production API. Store `RAZORPAY_LIVE_KEY_ID`, `RAZORPAY_LIVE_KEY_SECRET` and a separate `RAZORPAY_LIVE_WEBHOOK_SECRET` only on the API. Never reuse sandbox secrets.
+Deploy migration `202701020001_live_checkout` and compatible clients before configuring production. Verify merchant approval for the website and settlement bank first. Set `PAID_WORKSHOP_HOST_ID` to the single authorized host UUID. Configure a live `payment_link.paid` and `order.paid` webhook at `POST /api/v1/workshops/razorpay/webhook` on the production API. Store `RAZORPAY_LIVE_KEY_ID`, `RAZORPAY_LIVE_KEY_SECRET` and a separate `RAZORPAY_LIVE_WEBHOOK_SECRET` only on the API. Never reuse sandbox secrets.
 
 Any live setting selects live configuration. Missing credentials block new checkout. Sandbox payment switches have no effect in live mode. Workshop access and host authorization still apply. Publish a new fee workshop with `livePayment: true`. Never convert a sandbox listing. Students and hosts must confirm live checkout and refunds with `confirm: true`, `livePayment: true` and the exact `amountPaise`. Only verified capture grants admission. To pause sales close registration, retain keys for reconciliation and refunds, and check outstanding links in the merchant dashboard.
 

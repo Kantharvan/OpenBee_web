@@ -4,6 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
+    includePast:false,delayed:false,
     board:false,replies:0,polls:0,
     insights:false,feedback:false,track:false,visitor:'',conversion:'',
     recovery:false,
@@ -69,11 +70,21 @@ async function setup(page: Page, role = "student", enabled = true) {
         });
         if (route.request().method() === "GET")
           return send(state.payState ? [row()] : []);
+        if(path.endsWith('/verify')){
+          expect(route.request().postDataJSON()).toEqual({razorpay_order_id:'order_checkout',razorpay_payment_id:'pay_checkout',razorpay_signature:'a'.repeat(64)});
+          state.writes.push('verify');
+          if(state.fail)return send({},503);
+          if(state.delayed)return send(row());
+          state.payState='paid';
+          state.joined=state.passEnabled=true;
+          return send(row());
+        }
+        if(path.endsWith('/payments'))expect(route.request().postDataJSON().checkout).toBe('standard');
         if (state.live && !path.endsWith('/check')) {
           const body=route.request().postDataJSON();
           expect(body).toMatchObject({confirm:true,livePayment:true,amountPaise:49900});
           state.contact=body.contact;
-        } else expect(route.request().postDataJSON()).toEqual({ confirm: true });
+        } else expect(route.request().postDataJSON()).toEqual({ confirm: true,...(path.endsWith("/payments")?{checkout:"standard"}:{}) });
         if (path.endsWith("/check")) {
           state.writes.push("check");
           if (state.fail) return send({}, 503);
@@ -92,6 +103,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         }
         state.payState = "pending";
         state.writes.push("start");
+        if(state.live)return send({...row(),checkout:{key:'rzp_live_fixture',orderId:'order_checkout',currency:'INR'}});
         return send({
           ...row(),
           url: state.unsafe
@@ -197,6 +209,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         state.writes.push("publish");
         return send({ id }, 201);
       }
+      if(state.includePast && path==='/workshops/mine')return send([{...item,id:'past',title:'Old session',startsAt:'2020-01-01T00:00:00Z'},item]);
       if (path === "/workshops" || path === "/workshops/mine")
         return send(
           path.endsWith("mine") && !item.hosting && !item.joined ? [] : [item],
@@ -512,7 +525,7 @@ test("reserve privately, resume after approval, publish only on explicit confirm
 
 test("paid workshop cannot bypass checkout and a return alone cannot register", async ({
   page,
-}, info) => {
+}) => {
   const state = await setup(page);
   state.paid = true;
   state.payments = true;
@@ -524,12 +537,11 @@ test("paid workshop cannot bypass checkout and a return alone cannot register", 
   expect(state.writes).toEqual([]);
   await click(page, "Go back");
   await click(page, "Review test payment · ₹499");
+  await page.route("https://rzp.io/i/fixture",route=>route.fulfill({body:"Hosted checkout"}));
   await click(page, "Confirm test payment · ₹499");
-  await expect(page.getByText(/Open Razorpay test checkout/)).toBeVisible();
-  await page.getByText(/Open Razorpay test checkout/).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: info.outputPath("test-checkout.png") });
+  await expect(page).toHaveURL("https://rzp.io/i/fixture");
   expect(state.writes).toEqual(["start"]);
-  await page.reload();
+  await page.goto(detail);
   await expect(page.getByText("Resume test checkout")).toBeVisible();
   state.fail = true;
   await click(page, "Check payment status");
@@ -1509,9 +1521,28 @@ test("workshop sign-in keeps the Google button aligned on narrow phones and resi
   expect(state.writes).toEqual([]);
 });
 
+async function widget(page:Page){
+  await page.route('https://checkout.razorpay.com/v1/checkout.js',route=>route.fulfill({contentType:'application/javascript',body:`
+    window.Razorpay = class {
+      constructor(options){this.options=options}
+      open(){
+        const o=this.options;
+        const modal=document.createElement('aside');
+        modal.textContent=[o.key,o.order_id,o.amount,o.currency,o.prefill?.contact||'no phone'].join(' ');
+        for(const [text,callback] of [['Dismiss widget',o.modal.ondismiss],['Finish widget',()=>o.handler({razorpay_order_id:o.order_id,razorpay_payment_id:'pay_checkout',razorpay_signature:'a'.repeat(64)})]]){
+          const b=document.createElement('button'); b.textContent=text;
+          b.onclick=()=>{modal.remove();callback()};modal.append(b);
+        }
+        modal.style='position:fixed;top:0;background:white;color:black;z-index:999999';
+        document.body.append(modal);
+      }
+    }
+  `}));
+}
 for(const choice of ['skip','phone','updates'] as const){
   test('live checkout collects optional contact only at confirmation · '+choice, async({page})=>{
     const state=await setup(page);
+    await widget(page);
     state.live=state.paid=state.payments=state.mobileContact=state.tools=true;
     await page.goto(detail);
     await expect(page.getByText(/No real money/)).toHaveCount(0);
@@ -1521,21 +1552,86 @@ for(const choice of ['skip','phone','updates'] as const){
     if(choice!=='skip'){
       const phone=page.getByLabel('Mobile number (optional)',{exact:true});
       await phone.fill('123');
-      await click(page,'Confirm payment · ₹499');
+      await click(page,'Pay ₹499');
       await expect(page.getByText(/Enter a 10-digit Indian mobile/)).toBeVisible();
       await phone.fill('98765 43210');
       if(choice==='updates') await opt.click();
     }
     expect(state.writes).toEqual([]);
-    await click(page,'Confirm payment · ₹499');
-    await expect(page.getByText('Open Razorpay checkout')).toBeVisible();
+    await click(page,'Pay ₹499');
+    await expect(page.getByText('rzp_live_fixture order_checkout 49900 INR '+(choice==='skip'?'no phone':'+919876543210'))).toBeVisible();
+    await expect(page.getByText('Open Razorpay checkout')).toHaveCount(0);
     expect(state.contact).toEqual(choice==='skip'?undefined:{mobile:'+919876543210',futureWhatsapp:choice==='updates'});
     expect(state.writes).toEqual(['start']);
-    await page.reload();
-    await click(page,'Resume checkout');
-    await expect(opt).toHaveCount(0);
-    await click(page,'Go back');
-    await click(page,'Check payment status');
-    await expect(page.getByText(/Payment verified/)).toBeVisible();
+    if(choice==='skip'){
+      await click(page,'Dismiss widget');
+      await expect(page.getByText(/Checkout closed. If you paid/)).toBeVisible();
+      await click(page,'Resume checkout');
+      await expect(opt).toHaveCount(0);
+      await click(page,'Pay ₹499');
+    }
+    await click(page,'Finish widget');
+    await expect(page.getByText('Payment verified · ₹499')).toBeVisible();
+    await expect(page.getByRole('img',{name:'Private workshop QR code'})).toBeVisible();
+    await expect(page.getByText(/Workshop fee/)).toHaveCount(0);
+    expect(state.writes.at(-1)).toBe('verify');
   });
 }
+
+test('unverified callback never grants access and can be reconciled without repaying', async({page})=>{
+  const s=await setup(page);
+  await widget(page);
+  s.paid=s.payments=s.live=s.fail=true;
+  await page.goto(detail);
+  await click(page,'Review payment · ₹499');
+  await click(page,'Pay ₹499');
+  await click(page,'Finish widget');
+  await expect(page.getByText(/Couldn’t confirm/)).toBeVisible();
+  await expect(page.getByText(/Your workshop pass/)).toHaveCount(0);
+  s.fail=false;
+  await click(page,'Check payment status');
+  await expect(page.getByText(/Payment verified/)).toBeVisible();
+  expect(s.writes).toEqual(['start','verify','check']);
+});
+
+test('closed invitations retain a sign-in route for existing pass holders',async({page})=>{
+  const s=await setup(page,'',false);
+  s.paid=s.live=s.publicLink=true;
+  s.open=false;
+  await page.goto(detail);
+  await expect(page.getByRole('link',{name:'Sign in to view your pass'})).toHaveAttribute('href','/login?next='+encodeURIComponent(detail));
+  await expect(page.getByText('Sign in to register')).toHaveCount(0);
+});
+
+test('the upcoming workshop is above historical registrations in Schedule',async({page})=>{
+  const s=await setup(page);
+  s.includePast=s.joined=true;
+  await page.goto('/dashboard/bookings');
+  await expect(page.getByText('Old session')).toBeVisible();
+  await expect(page.locator('main a[href^="/workshops/"]').first()).toContainText('Jazz basics');
+});
+
+test('delayed capture reconciles without asking for a second payment',async({page})=>{
+  const s=await setup(page);
+  await widget(page);
+  s.delayed=s.paid=s.payments=s.live=s.passEnabled=true;
+  await page.goto(detail);
+  await click(page,'Review payment · ₹499');
+  await click(page,'Pay ₹499');
+  await click(page,'Finish widget');
+  await expect(page.getByText('Payment verified · ₹499')).toBeVisible();
+  expect(s.writes).toEqual(['start','verify','check']);
+});
+
+test('blocked SDK leaves a resumable hold and no pass',async({page})=>{
+  const s=await setup(page);
+  s.paid=s.payments=s.live=true;
+  await page.route('https://checkout.razorpay.com/v1/checkout.js',route=>route.abort());
+  await page.goto(detail);
+  await click(page,'Review payment · ₹499');
+  await click(page,'Pay ₹499');
+  await expect(page.getByText(/Razorpay couldn’t open/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Resume checkout',exact:true})).toBeVisible();
+  await expect(page.getByText(/Your workshop pass/)).toHaveCount(0);
+  expect(s.writes).toEqual(['start']);
+});

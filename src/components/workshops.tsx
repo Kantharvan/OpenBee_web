@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useFeatures } from "@/context/FeatureContext";
 import { SiteHeader } from "@/components/ui/site-header";
+import { personalOrder } from "@/lib/workshops";
 import { useRead } from "@/lib/api/use-read";
 import { apiRequest } from "@/lib/api/client";
 import {
@@ -131,7 +132,7 @@ function Browse() {
             </button>
           )}
           {!!mine.data?.length && (
-            <Cards title="My workshops" rows={mine.data} />
+            <Cards title="My workshops" rows={personalOrder(mine.data)} />
           )}
           {workshops && list.data && (
             <Cards
@@ -765,7 +766,7 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
               )}
             </>
           )}
-          {w.fee > 0 && <Payments w={w} reload={reload} />}
+          {w.fee > 0 && !ticket && <Payments w={w} reload={reload} />}
           {w.draft && !w.cancelled && (
             <div className="surface-card p-4">
               <p>
@@ -983,7 +984,7 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
           {note}
         </p>
       ))}
-      {panel.collect && <ContactFields {...panel}/>}
+      {panel.collect && <><ContactFields {...panel}/><p className="text-sm text-text-secondary">If you enter a number, we’ll also prefill it in Razorpay.</p></>}
       {panel.message && <p role="status">{panel.message}</p>}
       {panel.login && (
         <Link
@@ -996,16 +997,6 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
         >
           {user ? "Complete profile" : "Sign in"} to register
         </Link>
-      )}
-      {panel.url && (
-        <a
-          href={panel.url}
-          className="button-primary w-full"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {w.livePayment?"Open Razorpay checkout":"Open Razorpay test checkout"}
-        </a>
       )}
       {panel.choices.map((c) => (
         <button
@@ -1088,6 +1079,9 @@ function Invite({ w,slot }: { w: Workshop;slot:HTMLDivElement|null }) {
             Razorpay test mode · No real money changes hands.
           </p>
         )}
+        {!available && !w.draft && !w.cancelled && (
+          <Link className="button-secondary grow" href={"/login?next=" + encodeURIComponent(path)}>Sign in to view your pass</Link>
+        )}
         {available ? (
           <Link
             className="button-primary grow"
@@ -1126,6 +1120,11 @@ function WorkshopPass({
         <p role="status" className="text-text-secondary">
           Registration confirmed for {pass.name}
         </p>
+        {w.fee > 0 && (w.livePayment || w.testPayment) && (
+          <p className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            {w.livePayment ? "Payment verified" : "Test payment verified"} · ₹{w.fee}
+          </p>
+        )}
       </header>
       <div className="surface-card overflow-hidden">
         <div className="p-5 bg-brand/15 space-y-1">

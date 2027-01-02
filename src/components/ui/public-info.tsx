@@ -67,7 +67,7 @@ const pages = {
       ],
       [
         "Service providers",
-        "Google helps with sign-in. Razorpay processes paid workshop checkouts. We store payment references, amounts and status for verification and refunds. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
+        "Google helps with sign-in. Razorpay processes paid workshop checkouts. If you enter a phone number for a paid workshop, OpenBee uses it to prefill Razorpay checkout. We store payment references, amounts and status for verification and refunds. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
       ],
       [
         "Security and retention",

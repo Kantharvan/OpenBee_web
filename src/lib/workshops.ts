@@ -97,6 +97,17 @@ export const when = (iso: string) =>
     minute: "2-digit",
     hour12: true,
   }) + " IST";
+export function personalOrder(rows: Workshop[], now = Date.now()) {
+  const past = (w: Workshop) =>
+    w.cancelled || Date.parse(w.startsAt) + w.minutes * 60000 <= now;
+  return [...rows].sort((a, b) => {
+    const archived = past(a);
+    if (archived !== past(b)) return archived ? 1 : -1;
+    return (
+      (Date.parse(a.startsAt) - Date.parse(b.startsAt)) * (archived ? -1 : 1)
+    );
+  });
+}
 export function status(w: Workshop) {
   if (w.draft && !w.cancelled && Date.parse(w.startsAt) > Date.now())
     return w.awaitingApproval ? "Awaiting studio approval" : "Ready to publish";
@@ -176,7 +187,7 @@ export function payload(d: Draft, newStudio = false, live = false) {
   )
     throw Error("Enter a whole rupee fee up to ₹100,000 and 1–500 seats.");
   const base = {
-    ...(fee > 0 ? live ? {livePayment:true} : { testPayment: true } : {}),
+    ...(fee > 0 ? (live ? { livePayment: true } : { testPayment: true }) : {}),
     title,
     category,
     level,
@@ -203,7 +214,12 @@ export function payload(d: Draft, newStudio = false, live = false) {
   return { ...base, venue, startsAt: start.toISOString(), minutes };
 }
 // Summarize only a complete publishable draft. Studio requests get their time in booking.
-export function previewDetails(d: Draft, mode: string, slots?: Slot[],live = false) {
+export function previewDetails(
+  d: Draft,
+  mode: string,
+  slots?: Slot[],
+  live = false,
+) {
   if (mode === "new" || (mode === "existing" && !d.bookingId)) return;
   try {
     const draft = payload(d);
