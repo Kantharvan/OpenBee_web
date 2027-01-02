@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { workshopOnly, homePath } from "@/lib/catalog";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -41,13 +42,58 @@ export default function DashboardLayout({
       : []),
     ...common.slice(1),
     ...(user?.role === "admin"
-      ? [{ href: "/dashboard/admin", label: "Admin", icon: "⚙" }, { href: "/dashboard/admin/features", label: "Feature controls", icon: "◇" }]
+      ? [
+          { href: "/dashboard/admin", label: "Admin", icon: "⚙" },
+          {
+            href: "/dashboard/admin/features",
+            label: "Feature controls",
+            icon: "◇",
+          },
+        ]
       : []),
   ];
   async function signOut() {
     setSigningOut(true);
     await logout();
-    router.replace("/studios");
+    router.replace(homePath);
+  }
+  if (
+    workshopOnly &&
+    !(user?.role === "admin" && pathname.startsWith("/dashboard/admin"))
+  ) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="mx-auto w-full max-w-3xl px-5 pt-6 pb-28">
+          {isLoading || !user?.role ? (
+            <p role="status">Loading…</p>
+          ) : !allowed ? (
+            <Link href="/workshops">Back to workshops</Link>
+          ) : pathname === "/dashboard/bookings" ? (
+            children
+          ) : (
+            <>
+              {children}
+              {user.role === "admin" && (
+                <Link
+                  className="underline block py-3"
+                  href="/dashboard/admin/features"
+                >
+                  Feature controls
+                </Link>
+              )}
+              <button
+                className="signout-button mt-5"
+                onClick={signOut}
+                disabled={signingOut}
+              >
+                Sign out
+              </button>
+            </>
+          )}
+        </main>
+      </>
+    );
   }
   return (
     <>

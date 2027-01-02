@@ -1,4 +1,5 @@
 "use client";
+import { homePath } from "@/lib/catalog";
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,7 +29,7 @@ function OnboardingContent() {
         role: "student",
       });
       setUser(updated);
-      router.push(next || "/studios");
+      router.push(next || homePath);
     } catch (err) {
       setError(
         err instanceof Error
@@ -42,7 +43,7 @@ function OnboardingContent() {
   return (
     <AuthShell
       title="What should we call you?"
-      description="Make yourself at home. Set up your profile to start booking."
+      description="Make yourself at home. Set up your profile to join workshops."
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <input

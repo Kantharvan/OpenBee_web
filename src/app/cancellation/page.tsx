@@ -1,7 +1,5 @@
-import { Info } from "@/components/ui/public-info";
-
-export const metadata = { title: "Cancellation policy · OpenBee" };
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <Info page="cancellation" />;
+  redirect("/contact");
 }

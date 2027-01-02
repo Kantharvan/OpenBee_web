@@ -9,15 +9,15 @@ const pages = {
     sections: [
       [
         "Start with dance",
-        "OpenBee helps you find dance workshops and creative spaces in Bengaluru. Look for a style, level and time that feel right for you.",
+        "OpenBee helps you find dance workshops in Bengaluru. Look for a style, level and time that feel right for you.",
       ],
       [
         "Your first workshop",
-        "Open an invitation to see the venue, timing and experience level. Sign in to reserve a spot. Once confirmed, show your QR code from your email or your OpenBee pass at the door.",
+        "Open an invitation to see the venue, timing and experience level. Sign in to register. Once confirmed, show your QR code from your email or your OpenBee pass at the door.",
       ],
       [
         "Who’s behind it",
-        "Navavasagam Kantharvan runs OpenBee as a sole proprietorship in Bengaluru, India. OpenBee currently hosts its own workshops. Studio owners manage requests for their spaces separately.",
+        "Navavasagam Kantharvan runs OpenBee as a sole proprietorship in Bengaluru, India. OpenBee currently hosts its own workshops.",
       ],
     ],
   },
@@ -28,7 +28,7 @@ const pages = {
     sections: [
       [
         "Workshop help",
-        "For registration, a missing pass, venue questions or withdrawal, include the workshop name and date. If you’re at the venue, ask the host to check your name on the list.",
+        "For registration, a missing pass or venue questions, include the workshop name and date. If you’re at the venue, ask the host to check your name on the list.",
       ],
       [
         "Missing confirmation?",
@@ -36,7 +36,7 @@ const pages = {
       ],
       [
         "Accounts and privacy",
-        "For account access, privacy requests, feedback or a studio booking issue, contact OpenBee in Bengaluru, India. Include only what we need to identify the issue.",
+        "For account access, privacy requests, or feedback, contact OpenBee in Bengaluru, India. Include only what we need to identify the issue.",
       ],
       [
         "Keep your pass private",
@@ -47,7 +47,7 @@ const pages = {
   privacy: {
     title: "Privacy policy",
     intro:
-      "What OpenBee uses to run your account, workshop registrations and studio requests.",
+      "What OpenBee uses to run your account and workshop registrations.",
     sections: [
       [
         "Browsing and sign-in",
@@ -55,23 +55,19 @@ const pages = {
       ],
       [
         "Registering and checking in",
-        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. During paid checkout, we hold your contact choices until the seat is confirmed or the hold expires. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Remove your number and consent under Contact preferences on your registration.",
+        "We use your name, email, mobile number, registration and attendance to manage your workshop. Your host can use your contact details for that workshop. A mobile number is required for web registration. You can update or remove your number on your pass.",
       ],
       [
         "Workshop insights and feedback",
         "We store a random identifier per workshop on your browser or app to estimate visits and free registrations. We record a coded identifier, visit count, first source category and whether it converted. Hosts see totals. Optional ratings and comments are linked to your registration and shown to your host without your name. Avoid including identifying details.",
       ],
       [
-        "Studio requests",
-        "We share booking information such as the requested time, session details and relevant account information with the studio owner and authorised managers so they can handle your request.",
-      ],
-      [
         "Service providers",
-        "Google helps with sign-in. Razorpay processes paid workshop checkouts. If you enter a phone number for a paid workshop, OpenBee uses it to prefill Razorpay checkout. We store payment references, amounts and status for verification and refunds. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
+        "Google helps with sign-in. Razorpay processes paid workshop checkouts. We store payment references, amounts and status for verification and support. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
       ],
       [
         "Security and retention",
-        "We use technical data such as IP addresses, request logs and error reports to protect the service and resolve problems. We keep account and activity records for service, support, security and legal needs. Withdrawing from an event does not erase your account or existing emails.",
+        "We use technical data such as IP addresses, request logs and error reports to protect the service and resolve problems. We keep account and activity records for service, support, security and legal needs.",
       ],
       [
         "Your choices",
@@ -82,7 +78,7 @@ const pages = {
   terms: {
     title: "Terms of use",
     intro:
-      "These terms cover using OpenBee to join workshops and request creative spaces.",
+      "These terms cover using OpenBee to join workshops.",
     sections: [
       [
         "Your account",
@@ -97,34 +93,8 @@ const pages = {
         "Respect other participants, the host and the venue. Ask before photographing or recording others. Tell the host if you need help or an adjustment. Stop if you feel unsafe.",
       ],
       [
-        "Venue bookings",
-        "A request to book a studio is separate from a workshop registration. Wait for the studio to confirm before making plans. Check the studio’s hours, rates and cancellation conditions.",
-      ],
-      [
         "Changes and questions",
-        "Check the workshop page for changes before travelling. Our cancellation policy explains how to request help. Contact OpenBee if a listing looks inaccurate, you have a complaint or you need help.",
-      ],
-    ],
-  },
-  cancellation: {
-    title: "Cancellation policy",
-    intro: "Can’t make it? Please let us know before the workshop.",
-    sections: [
-      [
-        "If you can’t attend",
-        "Email workshops@openbee.in from the address you used to register. Include the workshop name and date. Please keep your QR code private.",
-      ],
-      [
-        "Calendar changes",
-        "A saved calendar event does not update or disappear automatically.",
-      ],
-      [
-        "If the host changes or cancels",
-        "Check the workshop page for the latest details. We send changes to the email on your account when available. A cancelled workshop cannot be attended. For a paid workshop, contact us with the workshop date and payment reference. The host handles refunds separately through Razorpay. Never share your PIN or OTP.",
-      ],
-      [
-        "Studio bookings",
-        "For a separate studio request, open the booking in your schedule and check the cancellation options. Contact the studio or OpenBee if you need help. Studio conditions can differ from those for free workshops.",
+        "Check the workshop page for changes before travelling. Contact OpenBee if a listing looks inaccurate, you have a complaint or you need help.",
       ],
     ],
   },
@@ -132,7 +102,7 @@ const pages = {
 
 export function Info({ page }: { page: InfoPage }) {
   const { title, intro, sections } = pages[page];
-  const workshop = page === "cancellation";
+
   return (
     <>
       <SiteHeader hideTabs />
@@ -140,12 +110,17 @@ export function Info({ page }: { page: InfoPage }) {
         <div className="mb-4">
           <div className="w-10 h-1.5 bg-brand rounded-full mb-5" />
           <h1 className="text-4xl font-bold tracking-tight">{title}</h1>
+          {page === "contact" && (
+            <a href="https://wa.me/919481830029" className="button-primary mt-5" target="_blank" rel="noopener noreferrer">
+              WhatsApp us · +91 94818 30029
+            </a>
+          )}
           <p className="mt-3 text-lg text-text-secondary leading-relaxed">
             {intro}
           </p>
           {page !== "contact" && page !== "about" && (
             <p className="text-sm mt-3 text-text-secondary">
-              Last updated <time dateTime="2026-12-30">30 December 2026</time>
+              Last updated <time dateTime="2027-01-02">2 January 2027</time>
             </p>
           )}
         </div>
@@ -190,13 +165,9 @@ export function Info({ page }: { page: InfoPage }) {
             ) : (
               <a
                 className="inline-block py-3 underline"
-                href={
-                  workshop
-                    ? "mailto:workshops@openbee.in"
-                    : "mailto:hello@openbee.in"
-                }
+                href="mailto:hello@openbee.in"
               >
-                {workshop ? "workshops" : "hello"}@openbee.in
+                hello@openbee.in
               </a>
             )}
           </div>

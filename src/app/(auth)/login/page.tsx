@@ -1,4 +1,5 @@
 "use client";
+import { homePath, workshopOnly } from "@/lib/catalog";
 
 import {ReturnCard} from "@/components/workshop-extras";
 import {updateUserProfile} from "@/lib/api/users";
@@ -96,14 +97,14 @@ function LoginContent() {
         router.push(
           `/onboarding${next ? `?next=${encodeURIComponent(next)}` : ""}`,
         );
-      } else if (next && (user.role !== "studio_owner" || next.startsWith("/workshops/"))) {
+      } else if (next && (workshopOnly || user.role !== "studio_owner" || next.startsWith("/workshops/"))) {
         router.push(next);
       } else if (user.role === "student") {
-        router.push("/studios");
+        router.push(homePath);
       } else if (user.role === "admin") {
         router.push("/dashboard/admin");
       } else {
-        router.push("/dashboard");
+        router.push(workshopOnly ? homePath : "/dashboard");
       }
     } catch (err) {
       setGoogleError(
@@ -115,12 +116,12 @@ function LoginContent() {
   return (
     <AuthShell
       workshop={workshop}
-      title={feedback ? "Workshop feedback" : next?.startsWith("/workshops/") ? "Join the workshop" : "A space is waiting for you"}
+      title={feedback ? "Workshop feedback" : next?.startsWith("/workshops/") ? "Join the workshop" : workshopOnly ? "Sign in to OpenBee" : "A space is waiting for you"}
       description={
         feedback ? "Sign in with the account you used to check in. You’ll return directly to feedback." :
         next?.startsWith("/workshops/") ? "Sign in to review your registration." : next?.startsWith("/studios/")
           ? "Sign in to continue your booking. Your selected time will be checked again."
-          : "Sign in to book spaces and manage your sessions."
+          : workshopOnly ? "Find workshops and open your passes." : "Sign in to book spaces and manage your sessions."
       }
     >
       {!feedback&&next?.startsWith("/workshops/")&&<ReturnCard path={next}/>}
@@ -197,8 +198,8 @@ function LoginContent() {
         </>
       )}
       {!workshop && <>
-      <Link href={next && !next.startsWith("/dashboard") ? next : "/studios"} className="back-link mt-6">
-        ← {next?.startsWith("/studios/") ? "Back to your studio" : next ? "Go back" : "Explore studios first"}
+      <Link href={next && !next.startsWith("/dashboard") ? next : homePath} className="back-link mt-6">
+        ← {next?.startsWith("/studios/") ? "Back to your studio" : next ? "Go back" : workshopOnly ? "Browse workshops" : "Explore studios first"}
       </Link>
       <InfoLinks />
       </>}

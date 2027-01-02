@@ -34,7 +34,7 @@ Lists are intended for the initial pilot. Add pagination and move the small data
 
 ## Web entry points
 
-Explore workshops from /studios or open /workshops from the workspace. Invite links use /workshops/<uuid>. Set SITE_URL to the canonical web origin for Open Graph images. Server metadata reads anonymous data without cookies. Test link unfurling with the actual public domain before sharing.
+The public site opens at /workshops. The student navigation contains Workshops, Schedule and Profile. Old studio and session links return to workshops. Invite links use /workshops/<uuid>. Set SITE_URL to the canonical web origin for Open Graph images. Server metadata reads anonymous data without cookies. Test link unfurling with the actual public domain before sharing.
 
 ## Three instructor venue paths
 
@@ -48,7 +48,7 @@ Apply migration 202612160002_workshop_drafts along with the workshop tables. POS
 
 Deploy the API and additive migration `202701020002_standard_checkout` first. In each corresponding Razorpay mode, enable **order.paid** on the existing signed workshop webhook and keep **payment_link.paid** for mobile and older holds. Verify automatic capture and the correct website before releasing web. Run a test-mode rehearsal in development first. Roll back the web client first if necessary and retain the API, webhook events and credentials for outstanding attempts.
 
-On web, POST `/workshops/:id/payments` with the normal confirmation plus `checkout: "standard"`. New orders use the attempt UUID as receipt. The response contains a public key ID, order ID, currency, amount in paise and hold expiry. The web SDK opens in place. A supplied contact can prefill Razorpay on that page. No WhatsApp consent or private API keys go into Checkout. A mobile client continues to create Payment Links. Never create a second order or link for an existing hold.
+On web, POST `/workshops/:id/payments` with the normal confirmation plus `checkout: "standard"`. New orders use the attempt UUID as receipt. The response contains a public key ID, order ID, currency, amount in paise and hold expiry. The web SDK opens in place. Checkout receives no phone prefill from OpenBee. No WhatsApp consent or private API keys go into Checkout. A mobile client continues to create Payment Links. Never create a second order or link for an existing hold.
 
 Send only the three Razorpay handler fields to authenticated POST `/workshops/:id/payments/:attemptId/verify`. The API checks the student, stored order ID and HMAC, then fetches the order and payments. Only a matching INR capture for the full fee can grant a seat. Webhook and status reconciliation use the same locked seat assignment. The web client retries pending verification briefly, with Check payment status available after interruption. A late capture goes to host review. A bank settlement is separate from payment capture.
 
@@ -58,7 +58,7 @@ Deploy migration `202701020001_live_checkout` and compatible clients before conf
 
 Any live setting selects live configuration. Missing credentials block new checkout. Sandbox payment switches have no effect in live mode. Workshop access and host authorization still apply. Publish a new fee workshop with `livePayment: true`. Never convert a sandbox listing. Students and hosts must confirm live checkout and refunds with `confirm: true`, `livePayment: true` and the exact `amountPaise`. Only verified capture grants admission. To pause sales close registration, retain keys for reconciliation and refunds, and check outstanding links in the merchant dashboard.
 
-An optional `contact` object on new checkout holds the mobile and separate WhatsApp choice privately for the 30-minute reservation. Capture rechecks access before saving them to registration. Review or expiry clears pending details. Resume the existing checkout without resending contact details. Edit them after confirmation.
+The web form requires a mobile number on new checkout. The API stores it privately during the 30-minute hold. Capture rechecks access before saving them to registration. Review or expiry clears pending details. Resume the existing checkout without resending contact details. Edit them after confirmation.
 
 ## Razorpay test pilot
 
@@ -108,8 +108,8 @@ Apply the backend migration `202612220001_workshop_tools` before the clients. Ne
 
 - **Workshop attendance** enables participant search and timestamped arrivals. Open a hosted workshop and use Scan QR pass or search for the attendee and confirm by name. Scanning records arrival. QR requires Workshop passes for the student. Manual arrival uses a separate opaque identifier. Check-in opens one hour before the session and closes at its end. Repeated requests return the original timestamp. A checked-in participant cannot withdraw.
 - **Workshop editing** permits reviewed changes to an upcoming free workshop until the first arrival. Studio bookings own the dates and venue. External venues allow rescheduling in IST. Capacity must cover registrations. The server rejects a stale revision. Reload before retrying an uncertain response. Existing calendar copies must be updated manually.
-- **Workshop contacts** (`workshop_contacts`) requires both host and attendee access. On free registration or paid checkout, attendees can skip contact entirely, provide an unverified Indian mobile for calls about that workshop, or additionally opt in to WhatsApp updates about future workshops from that host. No automatic messaging, groups or login changes. Only the authorised host roster shows these choices. Withdrawal deletes the seat and its contact. Turning off the switch hides stored numbers. Review retention and opt-out handling before outreach.
-- Deploy the additive backend migration first. When detail returns both `contactAllowed` and `mobileContactAllowed`, join may include `contact: { mobile: "+919876543210", futureWhatsapp: false }`. The boolean is mandatory with a number and defaults off in the UI. The server timestamps opt-in only when true. Older clients and servers retain workshop-only WhatsApp sharing. Never treat legacy consent as permission for future updates.
+- Workshop contacts must be available to both host and attendee for new web registrations. Use an Indian mobile number. The web client sends futureWhatsapp as false. A resumed order reuses its original contact. No number is supplied to Razorpay Checkout. This does not affect older clients or existing permissions.
+- The host retains management controls. Participant links to the cancellation policy are removed. Old policy URLs lead to Contact. Verify merchant disclosure requirements before release.
 - **Workshop emails** and **Workshop reminders** are independent. Configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SES_REGION and EMAIL_FROM on the API. Set OPENBEE_WEB_ORIGIN to a trusted HTTPS site for links. Confirm SES sending access and verify delivery to a tester inbox before opening to everyone. The API refuses to enable delivery without credentials and sender. Edits supersede old queued notices, schedule future reminder windows and send an update to eligible registrants. Check actual inbox delivery separately from queue acceptance.
 
 For a rehearsal, register a tester more than 24 hours ahead, review the confirmation, then change the external workshop to start in 30 minutes. Verify the updated notice and that the original reminders no longer deliver. Check in one person with a QR and another manually. Retry the same pass and check that the count stays unchanged. Switch each tool off and refresh. Registration, withdrawal for attendees who haven't checked in and the basic roster should still work. No CSV export or automated WhatsApp delivery is included.
@@ -138,7 +138,7 @@ A host poster replaces the default cover artwork. The host badge uses an initial
 
 The private ticket requires a confirmed attendee with a pass returned by the API. Draft, cancelled, host and checked-in views omit it. Directions open Google Maps with the venue as the destination. The QR and pass code stay out of the map and calendar links.
 
-Share workshop copies the public URL without query parameters, fragments or ticket details. If clipboard access fails, the selectable URL appears instead. A visible ticket rechecks the workshop when the browser tab becomes visible online, except during review or submission. Students can also reload the page. Withdrawal still requires confirmation.
+Share workshop copies the public URL without query parameters, fragments or ticket details. If clipboard access fails, the selectable URL appears instead. A visible ticket rechecks the workshop when the browser tab becomes visible online, except during review or submission. Students can also reload the page. No self-service withdrawal is offered on web.
 
 The invitation, confirmation sheet and pass show a single day/month tile with weekday, duration and the start–end range in IST. The end time is derived from the workshop duration. Ranges crossing noon or midnight show both AM and PM. Overnight workshops explicitly indicate the next day. Calendar links retain the full dates.
 

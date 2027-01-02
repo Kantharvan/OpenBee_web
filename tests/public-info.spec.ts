@@ -14,7 +14,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       ["About", "About OpenBee"],
       ["Privacy", "Privacy policy"],
       ["Terms", "Terms of use"],
-      ["Cancellations", "Cancellation policy"],
+
       ["Contact", "Contact OpenBee"],
     ]) {
       await nav.getByRole("link", { name: link }).click();
@@ -30,12 +30,16 @@ for (const colorScheme of ["light", "dark"] as const) {
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).toBe(true);
-      if (link === "Contact" || link === "Cancellations")
+      if (link === "Contact")
         await page.screenshot({
           path: info.outputPath(link + ".png"),
           fullPage: true,
         });
     }
+    await expect(nav.getByText(/cancellations/i)).toHaveCount(0);
+    await expect(page.locator("main a").first()).toHaveAttribute("href","https://wa.me/919481830029");
+    await page.goto("/cancellation");
+    await expect(page).toHaveURL(/\/contact$/);
     for (const addr of ["hello@openbee.in", "workshops@openbee.in"])
       await expect(page.getByRole("link", { name: addr })).toHaveAttribute(
         "href",

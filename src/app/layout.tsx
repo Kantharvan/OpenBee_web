@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   ),
   title: "OpenBee — Be open to your next thing.",
   description:
-    "Find creative spaces for dance, music, movement and your next thing.",
+    "Explore dance workshops and find your next class with OpenBee.",
   applicationName: "OpenBee",
   appleWebApp: { capable: true, title: "OpenBee" },
   manifest: "/manifest.webmanifest",

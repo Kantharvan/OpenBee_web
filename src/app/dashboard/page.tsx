@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { workshopOnly } from "@/lib/catalog";
+import ProfilePage from "./profile/page";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { getOwnerStudios, type Studio } from "@/lib/api/studios";
@@ -12,7 +14,10 @@ import { WorkshopLink } from "@/components/workshops";
 import { PageHeading } from "@/components/ui/page-heading";
 import { BookingCard } from "@/components/dashboard/booking-card";
 import { priceLabel, money } from "@/lib/booking/price";
-export default function DashboardOverviewPage() {
+export default function DashboardPage() {
+  return workshopOnly ? <ProfilePage /> : <Workspace />;
+}
+function Workspace() {
   const { user } = useAuth();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [studios, setStudios] = useState<Studio[]>([]);

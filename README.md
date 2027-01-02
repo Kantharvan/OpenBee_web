@@ -49,6 +49,11 @@ Always set the API target explicitly for local work: the client falls back to pr
 ```bash
 npm run lint
 npx tsc --noEmit
+# Workshop-only launch UI
+npm run build:launch-test
+npx playwright test workshops.spec.ts public-info.spec.ts
+
+# Full catalog regression build (NEXT_PUBLIC_FULL_CATALOG=true)
 npm run build:test
 npx playwright install chromium
 npm test

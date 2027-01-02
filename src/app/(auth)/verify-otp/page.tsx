@@ -1,4 +1,5 @@
 "use client";
+import { homePath, workshopOnly } from "@/lib/catalog";
 
 import { useRef, useState, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
@@ -138,14 +139,14 @@ function VerifyOTPContent({ phone }: { phone: string }) {
         router.push(
           `/onboarding${next ? `?next=${encodeURIComponent(next)}` : ""}`,
         );
-      } else if (next && (user.role !== "studio_owner" || next.startsWith("/workshops/"))) {
+      } else if (next && (workshopOnly || user.role !== "studio_owner" || next.startsWith("/workshops/"))) {
         router.push(next);
       } else if (user.role === "student") {
-        router.push("/studios");
+        router.push(homePath);
       } else if (user.role === "admin") {
         router.push("/dashboard/admin");
       } else {
-        router.push("/dashboard");
+        router.push(workshopOnly ? homePath : "/dashboard");
       }
     } catch (err) {
       setError(

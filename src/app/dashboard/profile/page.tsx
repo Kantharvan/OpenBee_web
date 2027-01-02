@@ -30,8 +30,8 @@ export default function ProfilePage() {
     <>
       <PageHeading
         eyebrow="YOUR ACCOUNT"
-        title="Make yourself at home."
-        description="Keep your details up to date, so every session starts smoothly."
+        title="My profile"
+        description="Manage your OpenBee account."
       />
       <div className="profile-grid">
         <section className="surface-card profile-summary">
@@ -39,7 +39,7 @@ export default function ProfilePage() {
             {(user?.name || "O").slice(0, 1).toUpperCase()}
           </span>
           <h2>{user?.name || "Your profile"}</h2>
-          <p className="tag">{user?.role?.replace("_", " ")}</p>
+
           <dl>
             {user?.email && (
               <>
@@ -59,7 +59,7 @@ export default function ProfilePage() {
           <p className="eyebrow">THE BASICS</p>
           <h2>Personal details</h2>
           <p className="page-description">
-            This is how your name appears on bookings and requests.
+            This is how your name appears on workshop registrations.
           </p>
           <form onSubmit={save}>
             <label className="form-field">
