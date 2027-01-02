@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { workshopLink } from "@/lib/workshop-links";
 import { type Workshop, price, status, directions } from "@/lib/workshops";
 export const hints = {
@@ -59,13 +60,17 @@ export function Cover({ title, category, level, poster, host, compactHost }: Cov
       <header
         className={
           poster
-            ? "space-y-2"
+            ? "workshop-photo"
             : "workshop-cover" +
               (host ? " workshop-invite" : "") +
               (space ? " workshop-space" : "")
         }
       >
-        <div className={poster ? "space-y-2" : "relative w-[59%] space-y-2"}>
+        {poster && (
+          <Image fill unoptimized src={"data:image/jpeg;base64," + poster}
+            alt="Workshop poster" className="object-cover object-[center_35%]" />
+        )}
+        <div className={poster ? "relative w-full space-y-1" : "relative w-[59%] space-y-2"}>
           <p className="text-xs font-bold uppercase tracking-wider text-balance">
             {category.trim()
               ? [category, level].filter(Boolean).join(" · ")
@@ -153,7 +158,11 @@ export function Schedule({ w }: { w: Workshop }) {
         <h2 className="text-xs font-bold tracking-wider uppercase text-brand-soft">
           Venue
         </h2>
-        <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4" href={directions(w.venue,w.guide)} target="_blank" rel="noopener noreferrer" title="Open venue in Google Maps">{w.venue}</a>
+        {map ? (
+          <p className="font-semibold mt-1 mb-3">{w.venue}</p>
+        ) : (
+          <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4" href={directions(w.venue,w.guide)} target="_blank" rel="noopener noreferrer" title="Open venue in Google Maps">{w.venue}</a>
+        )}
         {map && (
           <iframe src={map} title={"Map of " + w.venue} loading="lazy"
             referrerPolicy="strict-origin-when-cross-origin" allowFullScreen

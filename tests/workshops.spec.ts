@@ -4,7 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
-    guide:undefined as Record<string,string>|undefined,
+    coverExample:false,guide:undefined as Record<string,string>|undefined,
     includePast:false,delayed:false,
     board:false,replies:0,polls:0,
     insights:false,feedback:false,track:false,visitor:'',conversion:'',
@@ -164,9 +164,9 @@ async function setup(page: Page, role = "student", enabled = true) {
         contactAllowed:role==='student' && !state.joined,
         publicLink: state.publicLink,
         id,
-        title: "Jazz basics",
-        category: "Dance",
-        level: "Beginner",
+        title: state.coverExample ? "2027 Naa Ready" : "Jazz basics",
+        category: state.coverExample ? "Filmy" : "Dance",
+        level: state.coverExample ? "Open style" : "Beginner",
         description: "Bring water",
         fee: state.paid ? 499 : 0,
         livePayment:state.live,
@@ -1664,7 +1664,8 @@ test("map and song links stay compact on invitations and registrations", async (
   state.guide={mapUrl:"https://maps.app.goo.gl/7HmG4we3igPQDk3n9",mapEmbedUrl:"https://www.google.com/maps/embed?pb=!1m18!2sFoxFire",songTitle:"Naa Ready · Leo",songUrl:"https://youtu.be/szvt1vD0Uug"};
   await page.route("https://www.google.com/maps/embed**",r=>r.fulfill({body:"Map"}));
   await page.goto(detail);
-  await expect(page.getByRole("link",{name:"Community Hall"})).toHaveAttribute("href",state.guide.mapUrl);
+  await expect(page.getByText("Community Hall",{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Community Hall"})).toHaveCount(0);
   await expect(page.getByRole("link",{name:/Naa Ready/})).toHaveAttribute("href",state.guide.songUrl);
   const map=page.locator("iframe[title='Map of Community Hall']");
   await expect(map).toHaveAttribute("src",state.guide.mapEmbedUrl);
@@ -1683,4 +1684,36 @@ test("untrusted map and song targets never render", async({page})=>{
   await expect(page.getByRole("link",{name:"Community Hall"})).toHaveAttribute("href",/maps\/dir/);
   await expect(page.getByText("Workshop song")).toHaveCount(0);
   await expect(page.locator("iframe[title^='Map of']")).toHaveCount(0);
+});
+
+test("host can preview, replace and remove a photo cover", async ({page})=>{
+  const state=await setup(page,"instructor");
+  await page.goto("/workshops");
+  await click(page,"Host a workshop");
+  await page.getByLabel("Workshop title",{exact:true}).fill("2027 Naa Ready");
+  const picker=page.getByLabel("Workshop poster (optional)");
+  await picker.setInputFiles("tests/workshop-pass.png");
+  await expect(page.locator(".workshop-photo img")).toBeVisible();
+  await expect(page.locator(".workshop-photo h2")).toHaveText("2027 Naa Ready");
+  await picker.setInputFiles({name:"bad.png",mimeType:"image/png",buffer:Buffer.from("invalid")});
+  await expect(page.locator("form").getByRole("alert")).toContainText("Try a smaller");
+  await expect(page.locator(".workshop-photo img")).toBeVisible();
+  await click(page,"Remove photo");
+  await expect(page.locator(".workshop-photo")).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+test("photo overlay keeps the style and title on separate single lines",async({page})=>{
+  const state=await setup(page,"");
+  state.coverExample=state.publicLink=true;
+  state.poster=await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg").split(",")[1]);
+  await page.goto(detail);
+  const cover=page.locator(".workshop-photo");
+  await expect(cover.locator("p")).toHaveText("Filmy · Open style");
+  await expect(cover.locator("h1")).toHaveText("2027 Naa Ready");
+  for (const width of [320,390,1280]) {
+    await page.setViewportSize({width,height:800});
+    for (const sel of ["p","h1"]) {
+      expect(await cover.locator(sel).evaluate(e=>e.clientHeight<=parseFloat(getComputedStyle(e).lineHeight)+1 && e.scrollWidth<=e.clientWidth)).toBe(true);
+    }
+  }
 });
