@@ -26,6 +26,18 @@ type Choice = { label: string; secondary?: boolean } & (
   { run: () => void } | { submit: "check" | "refund" | "start"; id?: string }
 );
 
+function openLegacyLink(result: Payment) {
+  // A reservation opened by an older client may still have a hosted link.
+  if (
+    !result.url ||
+    !/^https:\/\/(rzp\.io|rzp\.in|razorpay\.com)\//.test(result.url) ||
+    !(Date.parse(result.expiresAt) > Date.now())
+  )
+    throw Error();
+
+  window.location.assign(result.url);
+}
+
 export function usePayments(
   w: Workshop,
   request: Transport,
@@ -96,7 +108,7 @@ export function usePayments(
       !collect &&
       !(
         current?.state === "pending" &&
-        Date.parse(current.expiresAt) > Date.now()
+        Date.parse(current.expiresAt) > now
       )
     ) {
       say("Mobile registration is unavailable. Refresh and try again.");
@@ -180,15 +192,7 @@ export function usePayments(
           } else reload();
           return;
         }
-        // A reservation opened by an older client may still have a hosted link.
-        if (
-          !result.url ||
-          !/^https:\/\/(rzp\.io|rzp\.in|razorpay\.com)\//.test(result.url) ||
-          !(Date.parse(result.expiresAt) > Date.now())
-        )
-          throw Error();
-
-        window.location.assign(result.url);
+        openLegacyLink(result);
         retry();
       } else if (result.state === "pending") {
         say("Still waiting for Razorpay. Check again after checkout.");
