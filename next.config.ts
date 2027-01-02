@@ -4,6 +4,22 @@ import type { NextConfig } from "next";
 const pagePolicy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    if (process.env.NEXT_PUBLIC_FULL_CATALOG === "true") return [];
+    return [
+      "/studios/:path*",
+      "/sessions/:path*",
+      "/discover/:path*",
+      "/dashboard/classes/:path*",
+      "/dashboard/managed/:path*",
+      "/dashboard/studios/:path*",
+      "/dashboard/blockouts/:path*",
+    ].map((source) => ({
+      source,
+      destination: "/workshops",
+      permanent: false,
+    }));
+  },
   poweredByHeader: false,
   async headers() {
     return [
@@ -12,7 +28,10 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Content-Security-Policy", value: pagePolicy },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), microphone=(), geolocation=()",
+          },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],

@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
+import { workshopOnly } from "@/lib/catalog";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -19,10 +20,15 @@ import {apiRequest} from "@/lib/api/client";
 import {type Workshop,when,status,personalOrder} from "@/lib/workshops";
 
 function MyWorkshops(){
- const {workshops,personalWorkshops}=useFeatures();
+ const {workshops,personalWorkshops,resolved}=useFeatures();
  const {data,failed}=useRead<Workshop[]>(apiRequest,workshops||personalWorkshops?"/workshops/mine":"");
  const entries=Array.isArray(data)?data.filter(w=>w.joined||w.hosting):[];
- if(!entries.length&&!failed)return null;
+ if (!entries.length && !failed) {
+   if (!workshopOnly) return null;
+   if (!resolved || ((workshops || personalWorkshops) && !data)) return <p role="status">Loading workshops…</p>;
+   return <section className="surface-card p-6"><h2 className="text-xl font-bold">No workshops yet</h2>
+     <Link href="/workshops" className="inline-block mt-4 underline">Explore workshops</Link></section>;
+ }
  return <section className="surface-card p-5 mb-6"><h2 className="text-xl font-bold">My workshops</h2>
  {failed&&<Link href="/workshops" className="underline">Open My workshops</Link>}
  {personalOrder(entries).map(w=><Link key={w.id} href={"/workshops/"+w.id} className="block mt-4"><strong className="underline underline-offset-4">{w.title}</strong><p>{when(w.startsAt)} · {w.hosting?"Hosting · ":""}{status(w)}</p></Link>)}</section>
@@ -255,6 +261,8 @@ function BookingsContent() {
   );
 }
 export default function DashboardBookingsPage() {
+  const {user} = useAuth();
+  if (workshopOnly) return <><h1 className="text-3xl font-bold mb-6">Schedule</h1><MyWorkshops key={user?.id}/></>;
   return (
     <Suspense>
       <BookingsContent />

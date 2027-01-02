@@ -20,6 +20,15 @@ test("live discovery, search, availability, custom duration and sign-in handoff 
   expect(Number.isInteger(total) && total >= 0).toBe(true);
   expect(data).toHaveLength(Math.min(total, 1));
   await page.goto("/");
+  if (new URL(page.url()).pathname === "/workshops") {
+    await expect(page.getByRole("heading", {name: "Workshops", exact: true})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Coming up"})).toBeVisible();
+    await expect(page.locator('a[href^="/studios"]')).toHaveCount(0);
+    await page.getByRole("link", {name:"Contact", exact:true}).click();
+    await expect(page.locator('a[href="https://wa.me/919481830029"]')).toBeVisible();
+    expect(errors).toEqual([]);
+    return;
+  }
   await expect(page).toHaveURL(/\/studios$/);
   if (total === 0) {
     console.warn("::warning::Empty studio catalog. Live availability, price and booking handoff untested.");

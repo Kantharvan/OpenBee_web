@@ -14,6 +14,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  launch:
+    name: Workshop launch on mobile and desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:launch-test
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test workshops.spec.ts public-info.spec.ts
   test:
     name: Lint, Typecheck & Build
     runs-on: ubuntu-latest

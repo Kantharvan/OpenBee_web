@@ -16,5 +16,5 @@ export function AppInstall({ children }: { children: ReactNode }) {
       window.removeEventListener("offline",connectivity);
     };
   },[]);
-  return <>{offline&&<p role="status" className="offline-banner">Offline · Reconnect to check availability and send requests.</p>}{children}</>;
+  return <>{offline&&<p role="status" className="offline-banner">Offline · Reconnect to view workshops and register.</p>}{children}</>;
 }

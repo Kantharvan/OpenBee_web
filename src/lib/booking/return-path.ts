@@ -1,5 +1,7 @@
+import { workshopOnly } from "@/lib/catalog";
 /** Explicit schedule, session, workshop and studio routes may be used as an authentication return destination. */
 export function studioReturnPath(value: string | null): string | null {
+  if (workshopOnly && value !== "/dashboard/bookings" && !value?.startsWith("/workshops/")) return null;
   if (
     value &&
     /^\/workshops\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\?feedback=1$/.test(

@@ -5,7 +5,6 @@ const links = {
   contact: "Contact",
   privacy: "Privacy",
   terms: "Terms",
-  cancellation: "Cancellations",
 };
 export type InfoPage = keyof typeof links;
 

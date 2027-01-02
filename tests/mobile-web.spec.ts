@@ -169,7 +169,7 @@ test("install manifest remains valid without a home download icon", async ({
   await fixture(page);
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({
-    start_url: "/studios",
+    start_url: "/workshops",
     scope: "/",
     display: "standalone",
   });

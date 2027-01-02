@@ -8,7 +8,7 @@ async function setup(page: Page, role = "student", enabled = true) {
     board:false,replies:0,polls:0,
     insights:false,feedback:false,track:false,visitor:'',conversion:'',
     recovery:false,
-    writes: [] as string[], tools:false, mobileContact:false, checked:false, contact:undefined as unknown,
+    writes: [] as string[], tools:false, mobileContact:true, checked:false, contact:undefined as unknown,
     joined: false,
     startsAt: "2035-01-10T11:30:00Z",
     passEnabled: false,
@@ -84,7 +84,7 @@ async function setup(page: Page, role = "student", enabled = true) {
           const body=route.request().postDataJSON();
           expect(body).toMatchObject({confirm:true,livePayment:true,amountPaise:49900});
           state.contact=body.contact;
-        } else expect(route.request().postDataJSON()).toEqual({ confirm: true,...(path.endsWith("/payments")?{checkout:"standard"}:{}) });
+        } else expect(route.request().postDataJSON()).toEqual({ confirm: true,...(path.endsWith("/payments")?{checkout:"standard",contact:{mobile:"+919876543210",futureWhatsapp:false}}:{}) });
         if (path.endsWith("/check")) {
           state.writes.push("check");
           if (state.fail) return send({}, 503);
@@ -159,7 +159,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
         mobileContactAllowed:state.mobileContact,
-        contactAllowed:state.tools && role==='student',
+        contactAllowed:role==='student' && !state.joined,
         publicLink: state.publicLink,
         id,
         title: "Jazz basics",
@@ -242,6 +242,7 @@ test("register, review and keep a confirmed seat", async ({ page }) => {
   await click(page, "Go back");
   expect(state.writes).toEqual([]);
   await click(page, "Register");
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Withdraw'})).toHaveCount(0);
@@ -255,6 +256,7 @@ test("failed join refreshes without replay or false success", async ({
   state.fail = true;
   await page.goto(detail);
   await click(page, "Register");
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, "Confirm registration");
   await expect(page.getByText(/Could not confirm/)).toBeVisible();
   await expect(
@@ -538,6 +540,7 @@ test("paid workshop cannot bypass checkout and a return alone cannot register", 
   await click(page, "Go back");
   await click(page, "Review test payment · ₹499");
   await page.route("https://rzp.io/i/fixture",route=>route.fulfill({body:"Hosted checkout"}));
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, "Confirm test payment · ₹499");
   await expect(page).toHaveURL("https://rzp.io/i/fixture");
   expect(state.writes).toEqual(["start"]);
@@ -564,6 +567,7 @@ test("disabled checkout fails closed and rejects lookalike checkout origins", as
   state.unsafe = true;
   await page.reload();
   await click(page, "Review test payment · ₹499");
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, "Confirm test payment · ₹499");
   await expect(page.getByText(/Couldn’t confirm/)).toBeVisible();
   await expect(page.getByText(/Open Razorpay/)).toHaveCount(0);
@@ -670,7 +674,7 @@ test("guest invite works with tester-only registration and shares a clean URL", 
   await expect(page.getByText("Join the workshop")).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Back to workshop" })).toHaveAttribute("href", detail);
-  await expect(page.locator("footer").getByRole("link")).toHaveCount(5);
+  await expect(page.locator("footer").getByRole("link")).toHaveCount(4);
   expect(sensitive).toEqual([]);
   expect(state.writes).toEqual([]);
 });
@@ -815,55 +819,34 @@ test("existing host screens hide new actions by default", async ({ page }) => {
   for (const name of ["Scan QR pass", "Check in Asha", "Edit workshop"])
     await expect(page.getByRole("button", { name })).toHaveCount(0);
 });
-for (const choice of ['skip', 'phone', 'updates'] as const) {
-  test('registration contact choice: ' + choice, async ({ page }) => {
-    const state = await setup(page);
-    state.tools = state.mobileContact = true;
-    await page.goto(detail);
-    await click(page, 'Register');
-    const field = page.getByLabel('Mobile number (optional)', { exact: true });
-    const toggle = page.getByRole(mobile ? 'switch' : 'checkbox', { name: /Send me WhatsApp/ });
-    await expect(toggle).not.toBeChecked();
-    if (choice !== 'skip') {
-      await toggle.click();
-      await click(page, 'Confirm registration');
-      await expect(page.getByText(/Enter a 10-digit Indian mobile/)).toBeVisible();
-      expect(state.writes).toEqual([]);
-      await field.fill('123');
-      await click(page, 'Confirm registration');
-      expect(state.writes).toEqual([]);
-      await field.fill('');
-      await expect(toggle).not.toBeChecked();
-      await field.fill('+91 98765 43210');
-      if (choice === 'updates') await toggle.click();
-    }
-    await click(page, 'Confirm registration');
-    await expect(page.getByText(/Registration confirmed/)).toBeVisible();
-    expect(state.contact).toEqual(choice === 'skip' ? undefined : {
-      mobile: '+919876543210', futureWhatsapp: choice === 'updates',
-    });
-  });
-}
-
-test("contact sharing is optional and needs a valid number", async ({
-  page,
-}) => {
-  const state = await setup(page);
-  state.tools = true;
+test("registration requires a valid OpenBee number without marketing permissions", async ({page})=>{
+  const state=await setup(page);
+  state.mobileContact=state.tools=true;
   await page.goto(detail);
-  await click(page, "Register");
-  await expect(page.getByLabel("WhatsApp number", { exact: true })).toHaveCount(
-    0,
-  );
-  await page
-    .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
-    .click();
-  await click(page, "Confirm registration");
-  expect(state.writes).toEqual([]);
-  await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
-  await click(page, "Confirm registration");
+  await click(page,"Register");
+  const input=page.getByLabel("Mobile number",{exact:true});
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  for(const value of ["","123","0123456789"]){
+    await input.fill(value);
+    await click(page,"Confirm registration");
+    await expect(page.getByText(/Enter a 10-digit Indian mobile/)).toBeVisible();
+    expect(state.writes).toEqual([]);
+  }
+  await input.fill("+91 98765 43210");
+  await click(page,"Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
-  expect(state.contact).toEqual({ consent: true, whatsapp: "+919876543210" });
+  expect(state.contact).toEqual({mobile:"+919876543210",futureWhatsapp:false});
+});
+
+test("legacy WhatsApp-only capability never implies consent",async({page})=>{
+  const state=await setup(page);
+  state.tools=true;
+  state.mobileContact=false;
+  await page.goto(detail);
+  await click(page,"Register");
+  await click(page,"Confirm registration");
+  await expect(page.getByText(/Mobile registration is unavailable/)).toBeVisible();
+  expect(state.writes).toEqual([]);
 });
 
 test("scanning a real QR image submits only its pass ID once and stops the camera", async ({
@@ -939,6 +922,7 @@ test('registration shows pending feedback without claiming success or repeating 
   });
   await page.goto(detail);
   await click(page, 'Register');
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, 'Confirm registration');
   try {
     await expect(page.getByText('Registering…', { exact: true })).toBeVisible();
@@ -1060,26 +1044,17 @@ test('host previews a workshop and can override shortcuts without publishing', a
   expect(state.writes).toEqual([]);
 });
 
-test("registration review keeps the venue visible and clears optional contact on back", async ({
-  page,
-}) => {
-  const state = await setup(page);
-  state.tools = true;
+test("registration review keeps the venue visible and clears contact on back", async ({page})=>{
+  const state=await setup(page);
+  state.mobileContact=state.tools=true;
   await page.goto(detail);
-  await click(page, "Register");
-  await expect(
-    page.getByText("Confirm your spot", { exact: true }),
-  ).toBeVisible();
+  await click(page,"Register");
   await expect(page.getByRole("dialog").getByText("Community Hall")).toBeVisible();
-  await page
-    .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
-    .click();
-  await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
-  await click(page, "Go back");
-  await click(page, "Register");
-  await expect(page.getByLabel("WhatsApp number", { exact: true })).toHaveCount(
-    0,
-  );
+  const input=page.getByLabel("Mobile number",{exact:true});
+  await input.fill("9876543210");
+  await click(page,"Go back");
+  await click(page,"Register");
+  await expect(input).toHaveValue("");
   expect(state.writes).toEqual([]);
 });
 
@@ -1096,6 +1071,7 @@ test("on small phones only a confirmed attendee gets the ticket and directions",
   await expect(page.getByText("Confirm your spot")).toBeVisible();
   await expect(pass).toHaveCount(0);
   expect(state.writes).toEqual([]);
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, "Confirm registration");
   await expect(page.getByText(/You’re in!/)).toBeVisible();
   await expect(pass).toBeVisible();
@@ -1193,6 +1169,7 @@ for (const [theme, iso, range, weekday, overnight] of [
       await click(page, "Register");
       await expect(page.getByText("Confirm your spot")).toBeVisible();
       await expect(time.last()).toBeVisible();
+      await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
       await click(page, "Confirm registration");
       await expect(
         page.getByText("Your workshop pass", { exact: true }),
@@ -1281,7 +1258,7 @@ test("attendee can recover the pass and remove contact without dropping the seat
   await expect(page.getByRole('button',{name:/Withdraw|Resend pass/})).toHaveCount(0);
   await expect(page.getByText(/Water bottle/)).toHaveCount(0);
   await page.getByText("Contact preferences", { exact: true }).click();
-  await click(page, "Remove number and consent");
+  await click(page, "Remove number");
   await expect(page.getByText(/Contact removed/)).toBeVisible();
   expect(state.writes).toEqual(['remove']);
   expect(state.joined).toBe(true);
@@ -1290,6 +1267,7 @@ test("home spotlights the next workshop and links to preparation notes", async (
   page,
 }) => {
   const state = await setup(page);
+  test.skip(process.env.NEXT_PUBLIC_FULL_CATALOG !== "true", "Catalog build only");
   state.recovery = true;
   await page.route("**/studios?*", (route) =>
     route.fulfill({ json: { data: [], total: 0 } }),
@@ -1392,6 +1370,7 @@ test("visit attribution survives registration without leaking contact informatio
   await page.goto(detail + (mobile ? "&" : "?") + "utm_source=whatsapp");
   await expect.poll(() => state.visitor).toMatch(/^[0-9a-f]{32}$/);
   await click(page, "Register");
+  await page.getByLabel("Mobile number", {exact:true}).fill("9876543210");
   await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
   expect(state.conversion).toBe(state.visitor);
@@ -1539,35 +1518,33 @@ async function widget(page:Page){
     }
   `}));
 }
-for(const choice of ['skip','phone','updates'] as const){
-  test('live checkout collects optional contact only at confirmation · '+choice, async({page})=>{
+for(const choice of ['resume','phone'] as const){
+  test('live checkout requires contact and keeps it out of Razorpay · '+choice, async({page})=>{
     const state=await setup(page);
     await widget(page);
     state.live=state.paid=state.payments=state.mobileContact=state.tools=true;
     await page.goto(detail);
     await expect(page.getByText(/No real money/)).toHaveCount(0);
-    await click(page,'Review payment · ₹499');
-    const opt=page.getByRole(mobile?'switch':'checkbox',{name:/Send me WhatsApp/});
-    await expect(opt).not.toBeChecked();
-    if(choice!=='skip'){
-      const phone=page.getByLabel('Mobile number (optional)',{exact:true});
-      await phone.fill('123');
-      await click(page,'Pay ₹499');
+    await click(page,'Register');
+    await expect(page.getByText(/WhatsApp|prefill|spot is held|through Razorpay/i)).toHaveCount(0);
+    const phone=page.getByLabel("Mobile number",{exact:true});
+    for (const value of ["", "123"]) {
+      await phone.fill(value);
+      await click(page,"Pay ₹499");
       await expect(page.getByText(/Enter a 10-digit Indian mobile/)).toBeVisible();
-      await phone.fill('98765 43210');
-      if(choice==='updates') await opt.click();
     }
+    await phone.fill("98765 43210");
     expect(state.writes).toEqual([]);
     await click(page,'Pay ₹499');
-    await expect(page.getByText('rzp_live_fixture order_checkout 49900 INR '+(choice==='skip'?'no phone':'+919876543210'))).toBeVisible();
+    await expect(page.getByText('rzp_live_fixture order_checkout 49900 INR no phone')).toBeVisible();
     await expect(page.getByText('Open Razorpay checkout')).toHaveCount(0);
-    expect(state.contact).toEqual(choice==='skip'?undefined:{mobile:'+919876543210',futureWhatsapp:choice==='updates'});
+    expect(state.contact).toEqual({mobile:'+919876543210',futureWhatsapp:false});
     expect(state.writes).toEqual(['start']);
-    if(choice==='skip'){
+    if(choice==='resume'){
       await click(page,'Dismiss widget');
       await expect(page.getByText(/Checkout closed. If you paid/)).toBeVisible();
       await click(page,'Resume checkout');
-      await expect(opt).toHaveCount(0);
+      await expect(phone).toHaveCount(0);
       await click(page,'Pay ₹499');
     }
     await click(page,'Finish widget');
@@ -1583,7 +1560,8 @@ test('unverified callback never grants access and can be reconciled without repa
   await widget(page);
   s.paid=s.payments=s.live=s.fail=true;
   await page.goto(detail);
-  await click(page,'Review payment · ₹499');
+  await click(page,'Register');
+  await page.getByLabel('Mobile number',{exact:true}).fill('9876543210');
   await click(page,'Pay ₹499');
   await click(page,'Finish widget');
   await expect(page.getByText(/Couldn’t confirm/)).toBeVisible();
@@ -1616,7 +1594,8 @@ test('delayed capture reconciles without asking for a second payment',async({pag
   await widget(page);
   s.delayed=s.paid=s.payments=s.live=s.passEnabled=true;
   await page.goto(detail);
-  await click(page,'Review payment · ₹499');
+  await click(page,'Register');
+  await page.getByLabel('Mobile number',{exact:true}).fill('9876543210');
   await click(page,'Pay ₹499');
   await click(page,'Finish widget');
   await expect(page.getByText('Payment verified · ₹499')).toBeVisible();
@@ -1628,10 +1607,41 @@ test('blocked SDK leaves a resumable hold and no pass',async({page})=>{
   s.paid=s.payments=s.live=true;
   await page.route('https://checkout.razorpay.com/v1/checkout.js',route=>route.abort());
   await page.goto(detail);
-  await click(page,'Review payment · ₹499');
+  await click(page,'Register');
+  await page.getByLabel('Mobile number',{exact:true}).fill('9876543210');
   await click(page,'Pay ₹499');
   await expect(page.getByText(/Razorpay couldn’t open/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Resume checkout',exact:true})).toBeVisible();
   await expect(page.getByText(/Your workshop pass/)).toHaveCount(0);
   expect(s.writes).toEqual(['start']);
+});
+
+test("launch navigation keeps students in workshops, schedule and profile",async({page})=>{
+  test.skip(process.env.NEXT_PUBLIC_FULL_CATALOG === "true","Workshop build");
+  await setup(page);
+  const leaks:string[]=[];
+  page.on("request",r=>{if(/api\/v1\/(studios|bookings|sessions|classes)/.test(r.url()))leaks.push(r.url())});
+  for(const path of ["/","/studios","/studios/Room","/discover","/dashboard/classes","/dashboard/managed","/sessions/foo"]){
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/workshops$/);
+    await expect(page.getByRole("heading",{name:"Workshops",exact:true})).toBeVisible();
+    await expect(page.getByText(/workspace|explore studios|cancellations/i)).toHaveCount(0);
+  }
+  await page.goto("/dashboard/bookings");
+  await expect(page.getByText("No workshops yet")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page.getByText("My profile",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("navigation",{name:"Workspace navigation"})).toHaveCount(0);
+  expect(leaks).toEqual([]);
+});
+
+test("closed paid registration does not show self-service refund or an active pass",async({page})=>{
+  const s=await setup(page);
+  s.paid=s.live=s.payments=true;
+  s.payState="refunded";
+  await page.goto(detail);
+  await expect(page.getByText("Previous registration closed")).toBeVisible();
+  await expect(page.getByText(/refund|cancel|withdraw|Your workshop pass/i)).toHaveCount(0);
+  expect(s.writes).toEqual([]);
 });

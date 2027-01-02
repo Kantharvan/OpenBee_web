@@ -11,7 +11,6 @@ type Checkout = new (options: {
   amount: number;
   name: string;
   description: string;
-  prefill?: { contact: string };
   timeout: number;
   theme: { color: string };
   modal: { ondismiss: () => void };
@@ -50,7 +49,6 @@ export async function openCheckout(
   live: boolean,
   amount: number,
   expiresAt: string,
-  contact?: string,
 ) {
   if (
     !/^order_[A-Za-z0-9]+$/.test(order.orderId) ||
@@ -75,7 +73,6 @@ export async function openCheckout(
         : "Test workshop registration",
       timeout,
       theme: { color: "#ed5700" },
-      ...(contact ? { prefill: { contact } } : {}),
       modal: { ondismiss: () => resolve(null) },
       handler: ({
         razorpay_order_id,

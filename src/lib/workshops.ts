@@ -112,7 +112,7 @@ export function status(w: Workshop) {
   if (w.draft && !w.cancelled && Date.parse(w.startsAt) > Date.now())
     return w.awaitingApproval ? "Awaiting studio approval" : "Ready to publish";
 
-  if (w.cancelled) return "Cancelled";
+  if (w.cancelled) return w.hosting ? "Cancelled" : "Workshop unavailable";
   const start = Date.parse(w.startsAt);
   if (Date.now() >= start + w.minutes * 60000) return "Past";
   if (w.joined && w.checkedIn) return "Checked in";
@@ -121,7 +121,7 @@ export function status(w: Workshop) {
   if (!w.open) return "Registration closed";
   if (w.going >= w.capacity) return "Full";
   const remaining = w.capacity - w.going - (w.held ?? 0);
-  if (remaining <= 0) return "All remaining seats held";
+  if (remaining <= 0) return "No spots available right now";
   return remaining === 1 ? "1 spot left" : remaining + " spots left";
 }
 
@@ -317,31 +317,23 @@ export function useWorkshop(request: Transport, id: string) {
     refresh((n) => n + 1);
   }
   const [phone, setPhone] = useState("");
-  const [consent, allow] = useState(false);
   function clearContact() {
     setPhone("");
-    allow(false);
   }
   async function confirm() {
     if (!review || lock.current) return;
     const enabled = review === "join" && w?.contactAllowed;
     const current = enabled && w?.mobileContactAllowed;
     const number = phone.trim().replace(/[ -]/g, "").replace(/^\+91/, "");
-    const sharing =
-      enabled && (consent || (current && phone.trim().length > 0));
-    if (sharing && !/^[6-9]\d{9}$/.test(number)) {
-      say(
-        current
-          ? "Enter a 10-digit Indian mobile number or clear the field and turn off WhatsApp."
-          : "Enter a 10-digit Indian WhatsApp number or turn off sharing.",
-      );
+    if (review === "join" && !current) {
+      say("Mobile registration is unavailable. Refresh and try again.");
       return;
     }
-    const contact = !sharing
-      ? undefined
-      : current
-        ? { mobile: "+91" + number, futureWhatsapp: consent }
-        : { whatsapp: "+91" + number, consent: true };
+    if (current && !/^[6-9]\d{9}$/.test(number)) {
+      say("Enter a 10-digit Indian mobile number.");
+      return;
+    }
+    const contact = current ? { mobile: "+91" + number, futureWhatsapp: false } : undefined;
     lock.current = true;
     setBusy(true);
     try {
@@ -384,8 +376,6 @@ export function useWorkshop(request: Transport, id: string) {
     roster,
     phone,
     setPhone,
-    consent,
-    allow,
     clearContact,
     review,
     setReview,
@@ -647,7 +637,7 @@ export function usePassTools(w: Workshop, request: Transport) {
   const [mobile, setMobile] = useState(
     w.preferences?.mobile?.replace(/^\+91/, "") ?? "",
   );
-  const [opt, setOpt] = useState(!!w.preferences?.futureWhatsapp);
+
   const [sent, setSent] = useState(false);
   const passCode = w.pass?.code;
   useEffect(() => {
@@ -692,11 +682,10 @@ export function usePassTools(w: Workshop, request: Transport) {
         body:
           action === "remove"
             ? { remove: true }
-            : { mobile: "+91" + mobile, futureWhatsapp: opt },
+            : { mobile: "+91" + mobile, futureWhatsapp: false },
       });
       if (action === "remove") {
         setMobile("");
-        setOpt(false);
       }
       say(
         action === "remove"
@@ -713,8 +702,7 @@ export function usePassTools(w: Workshop, request: Transport) {
   return {
     mobile,
     setMobile,
-    opt,
-    setOpt,
+
     message,
     busy,
     send,
