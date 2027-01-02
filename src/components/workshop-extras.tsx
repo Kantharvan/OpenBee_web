@@ -25,14 +25,22 @@ export function GuideForm({
   return (
     <details className="surface-card p-4">
       <summary className="font-bold cursor-pointer">
-        Instructor & preparation · optional
+        Song, map & instructor details · optional
       </summary>
       {guideFields.map(([key, label, max]) => (
         <label key={key} className="block mt-4">
           {label}
           <textarea
             className="block w-full bg-bg-input rounded-xl p-3"
-            rows={key === "instagram" ? 1 : 3}
+            rows={key === "instagram" || key === "songTitle" ? 1 : key.endsWith("Url") ? 2 : 3}
+            placeholder={key === "mapEmbedUrl" ? "Paste the https://www.google.com/maps/embed?pb=… URL only" : undefined}
+            onPaste={key === "mapEmbedUrl" ? (e) => {
+              const src = e.clipboardData.getData("text").match(/<iframe\s[^>]*?\bsrc=["']([^"']+)["']/i)?.[1];
+              if (src) {
+                e.preventDefault();
+                set({...guide, mapEmbedUrl:src});
+              }
+            } : undefined}
             maxLength={max + Number(key === "instagram")}
             value={guide[key] ?? ""}
             onChange={(e) => set({ ...guide, [key]: e.target.value })}

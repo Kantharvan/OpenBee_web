@@ -177,3 +177,11 @@ The QR points to the same workshop with `?feedback=1`. It contains no seat ID or
 The count shows responses out of checked-in participants. Poll every five seconds only while displaying the board in the foreground. A lost connection displays the last known count with a reconnecting message. Deploy the backend and additive `202612310002_feedback_open` migration, then the web feedback route before distributing the mobile change.
 
 [Phone QR](workshop-feedback-qr.png) · [Laptop QR](workshop-feedback-laptop.png). These screenshots use a sample workshop and do not accept responses.
+
+### Workshop music and venue links
+
+Open **Song, map & instructor details** when creating a workshop or editing an eligible free workshop. Add a YouTube watch or youtu.be link and an optional song title. The invitation opens YouTube on tap and does not load a video player.
+
+For a precise venue, add the Google Maps share link. Use Google Maps → Share → Embed a map and paste the iframe into the embed field if you also want a compact preview. Only the approved Google Maps embed URL is stored. The invitation and pass use the venue link, with a Google Maps name search as the fallback. Changing venues requires replacing or clearing previous map links.
+
+Deploy the API guide schema before publishing workshops with these optional fields. Existing guides and payments need no migration.

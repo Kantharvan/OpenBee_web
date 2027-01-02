@@ -215,7 +215,13 @@ function Create({source}:{source?:Workshop}) {
     try {
       if (!paidHosting && Number(d.fee) > 0)
         throw Error("Paid hosting unavailable. Reset the fee to zero.");
-      body = {...payload(d, mode === "new",livePayments),...guidePayload(guide)};
+      const links = guidePayload(guide);
+      if (source && (mode !== "external" || d.venue !== source.venue) &&
+          ((guide.mapUrl && guide.mapUrl === source.guide?.mapUrl) ||
+           (guide.mapEmbedUrl && guide.mapEmbedUrl === source.guide?.mapEmbedUrl))) {
+        throw Error("The venue has changed. Replace or clear the copied map links.");
+      }
+      body = {...payload(d, mode === "new",livePayments),...links};
       if (mode === "new") {
         if (!studio) throw Error("Choose a studio.");
         reserve(body);
@@ -1109,7 +1115,7 @@ function WorkshopPass({
           className="button-primary"
           target="_blank"
           rel="noopener noreferrer"
-          href={directions(w.venue)}
+          href={directions(w.venue,w.guide)}
         >
           Get directions
         </a>

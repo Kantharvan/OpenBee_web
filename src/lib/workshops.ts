@@ -1,3 +1,4 @@
+import { workshopLink } from "./workshop-links";
 import { useEffect, useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
@@ -254,7 +255,9 @@ export const actions = {
   cancel: "Cancel workshop",
 };
 export type ActionName = keyof typeof actions;
-export function directions(venue: string) {
+export function directions(venue: string, guide?: Guide) {
+  const map = workshopLink("mapUrl", guide?.mapUrl);
+  if (map) return map;
   return (
     "https://www.google.com/maps/dir/?api=1&destination=" +
     encodeURIComponent(venue.trim())
@@ -450,6 +453,7 @@ export function useHostTools(
     time: ist.slice(11, 16),
     minutes: String(w.minutes),
   });
+  const [guide, setGuide] = useState<Guide>(w.guide ?? {});
   const [reviewing, review] = useState(false);
   const path = "/workshops/" + w.id;
   const fields = [
@@ -531,6 +535,11 @@ export function useHostTools(
     let body;
     try {
       const input = payload(draft, !w.external);
+      if (w.external && draft.venue !== w.venue &&
+          ((guide.mapUrl && guide.mapUrl === w.guide?.mapUrl) ||
+           (guide.mapEmbedUrl && guide.mapEmbedUrl === w.guide?.mapEmbedUrl))) {
+        throw Error("The venue has changed. Replace or clear the previous map links.");
+      }
       if (input.capacity < w.going)
         throw Error("Keep enough seats for everyone already registered.");
       body = {
@@ -540,6 +549,8 @@ export function useHostTools(
         level: input.level,
         capacity: input.capacity,
         revision: w.editRevision,
+        ...(guide !== w.guide && (w.guide || Object.keys(guide).length)
+          ? {guide: guidePayload(guide).guide ?? {}} : {}),
         ...("startsAt" in input
           ? {
               startsAt: input.startsAt,
@@ -588,6 +599,7 @@ export function useHostTools(
     error,
     fail,
     draft,
+    guide, setGuide,
     set,
     reviewing,
     review,
@@ -607,6 +619,10 @@ export function useHostTools(
 export const guideFields = [
   ["bio", "About the instructor", 400],
   ["instagram", "Instagram handle", 30],
+  ["songTitle", "Song title and film", 100],
+  ["songUrl", "YouTube song link", 2048],
+  ["mapUrl", "Google Maps venue link", 2048],
+  ["mapEmbedUrl", "Google Maps embed URL", 2048],
   ["bring", "What to bring", 300],
   ["prerequisites", "Experience needed", 300],
   ["faq", "Common questions and answers", 600],
@@ -619,7 +635,11 @@ export function guidePayload(input: Guide) {
   for (const [key, label, max] of guideFields) {
     const value = input[key]?.trim();
     if (!value) continue;
-    if (key === "instagram") {
+    if (key === "songUrl" || key === "mapUrl" || key === "mapEmbedUrl") {
+      const url = workshopLink(key, value);
+      if (!url) throw Error("Check the " + label + ".");
+      guide[key] = url;
+    } else if (key === "instagram") {
       const handle = value.replace(/^@/, "");
       if (!/^[a-zA-Z0-9_.]{1,30}$/.test(handle))
         throw Error("Enter an Instagram handle, not a URL.");
@@ -630,6 +650,7 @@ export function guidePayload(input: Guide) {
       guide[key] = value;
     }
   }
+  if (guide.songTitle && !guide.songUrl) throw Error("Add the YouTube link for this song.");
   if (input.showPhoto) guide.showPhoto = true;
   return Object.keys(guide).length ? { guide } : {};
 }
