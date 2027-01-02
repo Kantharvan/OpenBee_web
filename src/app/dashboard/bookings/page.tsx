@@ -16,7 +16,7 @@ import { BookingCard } from "@/components/dashboard/booking-card";
 import {useFeatures} from "@/context/FeatureContext";
 import {useRead} from "@/lib/api/use-read";
 import {apiRequest} from "@/lib/api/client";
-import {type Workshop,when,status} from "@/lib/workshops";
+import {type Workshop,when,status,personalOrder} from "@/lib/workshops";
 
 function MyWorkshops(){
  const {workshops,personalWorkshops}=useFeatures();
@@ -25,7 +25,7 @@ function MyWorkshops(){
  if(!entries.length&&!failed)return null;
  return <section className="surface-card p-5 mb-6"><h2 className="text-xl font-bold">My workshops</h2>
  {failed&&<Link href="/workshops" className="underline">Open My workshops</Link>}
- {entries.map(w=><Link key={w.id} href={"/workshops/"+w.id} className="block mt-4"><strong className="underline underline-offset-4">{w.title}</strong><p>{when(w.startsAt)} · {w.hosting?"Hosting · ":""}{status(w)}</p></Link>)}</section>
+ {personalOrder(entries).map(w=><Link key={w.id} href={"/workshops/"+w.id} className="block mt-4"><strong className="underline underline-offset-4">{w.title}</strong><p>{when(w.startsAt)} · {w.hosting?"Hosting · ":""}{status(w)}</p></Link>)}</section>
 }
 function BookingsContent() {
   const { user } = useAuth();
