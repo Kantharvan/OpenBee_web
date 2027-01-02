@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { when, type Workshop } from "./workshops";
 import { useRead, type Transport } from "./api/use-read";
 
+import { openCheckout, type Order } from "./standard-checkout";
 const labels = {
   pending: "Awaiting test payment",
   paid: "Test payment verified",
@@ -18,6 +19,8 @@ type Payment = {
   state: keyof typeof labels;
   expiresAt: string;
   url?: string;
+  checkout?: Order;
+  processing?: boolean;
 };
 type Choice = { label: string; secondary?: boolean } & (
   { run: () => void } | { submit: "check" | "refund" | "start"; id?: string }
@@ -38,7 +41,7 @@ export function usePayments(
     revision,
   );
   const [review, ask] = useState<Payment | "start">();
-  const [link, setLink] = useState<{ id: string; url: string }>();
+
   const [message, say] = useState("");
   const [busy, wait] = useState(false);
   const lock = useRef(false);
@@ -98,7 +101,7 @@ export function usePayments(
     lock.current = true;
     wait(true);
     say("");
-    setLink(undefined);
+
     ask(undefined);
     try {
       const result = await request<Payment>(
@@ -107,6 +110,7 @@ export function usePayments(
           method: "POST",
           body: {
             confirm: true,
+            ...(action === "start" ? { checkout: "standard" } : {}),
             ...(live && action !== "check"
               ? {
                   livePayment: true,
@@ -123,23 +127,77 @@ export function usePayments(
         },
       );
       if (action === "start" && result.state === "pending") {
+        if (result.amount !== w.fee * 100) throw Error();
+        if (result.processing) {
+          say(
+            "Your bank is processing this payment. Check status before paying again.",
+          );
+          retry();
+          return;
+        }
+        if (result.checkout) {
+          const contact =
+            sharing || (current && !collect && /^[6-9]\d{9}$/.test(number))
+              ? "+91" + number
+              : undefined;
+          say("Opening Razorpay…");
+          const receipt = await openCheckout(
+            result.checkout,
+            live,
+            result.amount,
+            result.expiresAt,
+            contact,
+          );
+          if (!receipt) {
+            say(
+              "Checkout closed. If you paid, check status before trying again.",
+            );
+            retry();
+            return;
+          }
+          say("Verifying payment…");
+          let verified = await request<Payment>(
+            path + "/" + result.id + "/verify",
+            { method: "POST", body: receipt },
+          );
+          // Capture and the webhook can trail a successful widget response.
+          for (const delay of [800, 1800, 3200]) {
+            if (verified.state !== "pending") break;
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            verified = await request<Payment>(
+              path + "/" + result.id + "/check",
+              { method: "POST", body: { confirm: true } },
+            );
+          }
+          if (verified.state === "pending") {
+            say(
+              "Payment verification is pending. Check status before paying again.",
+            );
+            retry();
+          } else reload();
+          return;
+        }
+        // A reservation opened by an older client may still have a hosted link.
         if (
           !result.url ||
           !/^https:\/\/(rzp\.io|rzp\.in|razorpay\.com)\//.test(result.url) ||
-          result.amount !== w.fee * 100
+          !(Date.parse(result.expiresAt) > Date.now())
         )
           throw Error();
-        setLink({ id: result.id, url: result.url });
+
+        window.location.assign(result.url);
         retry();
       } else if (result.state === "pending") {
         say("Still waiting for Razorpay. Check again after checkout.");
         retry();
       } else reload();
-    } catch {
+    } catch (error) {
       say(
-        action === "refund"
-          ? "Refund unconfirmed. Check the payment and balance in Razorpay before retrying here."
-          : "Couldn’t confirm. Check the latest status before retrying. Seats may be held by other students.",
+        error instanceof Error && error.message === "Checkout unavailable"
+          ? "Razorpay couldn’t open. Check your connection and resume checkout."
+          : action === "refund"
+            ? "Refund unconfirmed. Check the payment and balance in Razorpay before retrying here."
+            : "Couldn’t confirm. Check the latest status before retrying. Seats may be held by other students.",
       );
       retry();
     } finally {
@@ -152,15 +210,16 @@ export function usePayments(
       "Registration unavailable for this older fee listing. Contact the host.",
     );
   else {
-    notes.push(
-      live
-        ? w.joined || w.hosting
-          ? "Workshop fee · ₹" + w.fee + " · Razorpay"
-          : "Pay ₹" +
-            w.fee +
-            " through Razorpay. Your spot is confirmed after payment verification."
-        : "Razorpay test mode · No real money changes hands.",
-    );
+    if (!w.joined || !live)
+      notes.push(
+        live
+          ? w.joined || w.hosting
+            ? "Workshop fee · ₹" + w.fee + " · Razorpay"
+            : "Pay ₹" +
+              w.fee +
+              " through Razorpay. Your spot is confirmed after payment verification."
+          : "Razorpay test mode · No real money changes hands.",
+      );
     if (w.hosting)
       notes.push(
         "Refunds require your confirmation. The seat stays registered until Razorpay processes the refund.",
@@ -212,7 +271,7 @@ export function usePayments(
             notes.push(
               "Seat held until " +
                 when(p.expiresAt) +
-                ". Return here after checkout to verify.",
+                ". Check status if you’ve already paid.",
             );
           choices.push({
             label: "Check payment status",
@@ -228,10 +287,7 @@ export function usePayments(
         (now < cutoff || (!!current && Date.parse(current.expiresAt) > now));
       if (allowed && !canStart && now >= cutoff && !current)
         notes.push("Checkout closed 30 minutes before the workshop.");
-      if (
-        canStart &&
-        (!link || !current || Date.parse(current.expiresAt) <= now)
-      ) {
+      if (canStart) {
         const resume = current && Date.parse(current.expiresAt) > now;
         choices.push({
           label: resume
@@ -253,7 +309,7 @@ export function usePayments(
         notes.push(
           review === "start"
             ? live
-              ? "Reserve a spot for 30 minutes. The host can see your name and email. Return here after paying to check your status."
+              ? "Your spot is held for 30 minutes. The host can see your name and email. Razorpay opens here."
               : "Reserve one place for 30 minutes. Only a verified test payment registers you. The host can see your name and email."
             : "Refund ₹" +
                 review.amount / 100 +
@@ -265,8 +321,7 @@ export function usePayments(
         choices.push({
           label:
             review === "start"
-              ? (live ? "Confirm payment · ₹" : "Confirm test payment · ₹") +
-                w.fee
+              ? (live ? "Pay ₹" : "Confirm test payment · ₹") + w.fee
               : live
                 ? "Confirm refund · ₹" + review.amount / 100
                 : "Confirm test refund",
@@ -298,14 +353,6 @@ export function usePayments(
     busy,
     message,
     say,
-    url:
-      allowed &&
-      current?.state === "pending" &&
-      Date.parse(current.expiresAt) > now
-        ? link?.id === current.id
-          ? link.url
-          : undefined
-        : undefined,
     login: active && supported && !signedIn,
   };
 }
