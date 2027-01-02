@@ -13,6 +13,7 @@ const Context = createContext({
   otpLogin: false,
   resolved: false,
   community: false,
+  livePayments:false,
   payments: false,
   hosting: false,
   paidHosting: false,
@@ -26,7 +27,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<{
     identity: string;
     otpLogin?: boolean;
-    payments?: boolean;
+    livePayments?: boolean; payments?: boolean;
     hosting?: boolean;
     paidHosting?: boolean;
     personalWorkshops?: boolean;
@@ -49,7 +50,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       workshops?: {
         enabled: boolean;
         personal?: boolean;
-        payments?: boolean;
+        livePayments?: boolean; payments?: boolean;
         hosting?: boolean;
     paidHosting?: boolean;
         revision: number;
@@ -57,7 +58,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       community: {
         enabled: boolean;
         personal?: boolean;
-        payments?: boolean;
+        livePayments?: boolean; payments?: boolean;
         hosting?: boolean;
     paidHosting?: boolean;
         revision: number;
@@ -69,6 +70,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
             identity,
             otpLogin: result?.otpLogin?.enabled === true &&
               Number.isSafeInteger(result.otpLogin.revision) && result.otpLogin.revision >= 0,
+            livePayments: result?.workshops?.livePayments===true,
             payments: result?.workshops?.payments === true,
             hosting: result?.workshops?.hosting === true,
             paidHosting:
@@ -110,6 +112,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
         resolved: snapshot?.identity === identity,
         otpLogin: snapshot?.identity === identity && snapshot.otpLogin === true,
         hosting: snapshot?.identity === identity && snapshot.workshops === true && snapshot.hosting === true,
+        livePayments:snapshot?.identity===identity && snapshot.livePayments===true,
         payments:
           snapshot?.identity === identity &&
           snapshot.workshops === true &&

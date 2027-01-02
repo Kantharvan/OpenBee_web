@@ -55,7 +55,7 @@ const pages = {
       ],
       [
         "Registering and checking in",
-        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Remove your number and consent under Contact preferences on your registration.",
+        "We use your registration, chosen workshop, pass and attendance status to reserve your spot and check you in. The host can see your name, email when available and attendance. Sharing a mobile number is optional. During paid checkout, we hold your contact choices until the seat is confirmed or the hold expires. The host can call you about that workshop. Only a separate opt-in allows that host to send future workshop updates on WhatsApp. Earlier workshop-only WhatsApp permissions stay limited to that workshop. You are never added to a group automatically. Remove your number and consent under Contact preferences on your registration.",
       ],
       [
         "Workshop insights and feedback",
@@ -67,7 +67,7 @@ const pages = {
       ],
       [
         "Service providers",
-        "Google helps with sign-in. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
+        "Google helps with sign-in. Razorpay processes paid workshop checkouts. We store payment references, amounts and status for verification and refunds. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
       ],
       [
         "Security and retention",
@@ -90,7 +90,7 @@ const pages = {
       ],
       [
         "Workshop registrations",
-        "Check the date, time, level and venue before confirming. A shared link alone does not reserve a place. Your place is reserved once OpenBee confirms your registration. Each registration covers one person.",
+        "Check the date, time, level and venue before confirming. A shared link alone does not reserve a place. Your place is reserved once OpenBee confirms your registration. Each registration covers one person. Paid registration requires a verified payment. If you were charged without receiving a pass, check payment status and contact us before paying again.",
       ],
       [
         "Taking part",
@@ -120,7 +120,7 @@ const pages = {
       ],
       [
         "If the host changes or cancels",
-        "Check the workshop page for the latest details. We send changes to the email on your account when available. A cancelled workshop cannot be attended. No money is collected for free workshops, so there is no payment to refund.",
+        "Check the workshop page for the latest details. We send changes to the email on your account when available. A cancelled workshop cannot be attended. For a paid workshop, contact us with the workshop date and payment reference. The host handles refunds separately through Razorpay. Never share your PIN or OTP.",
       ],
       [
         "Studio bookings",

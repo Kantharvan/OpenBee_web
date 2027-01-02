@@ -34,11 +34,11 @@ export function usePayments(
   const [revision, refresh] = useState(0);
   const { data, failed } = useRead<Payment[]>(
     request,
-    signedIn && w.testPayment ? path : "",
+    signedIn && (w.testPayment || w.livePayment) ? path : "",
     revision,
   );
   const [review, ask] = useState<Payment | "start">();
-  const [link, setLink] = useState<string>();
+  const [link, setLink] = useState<{ id: string; url: string }>();
   const [message, say] = useState("");
   const [busy, wait] = useState(false);
   const lock = useRef(false);
@@ -62,7 +62,11 @@ export function usePayments(
     !w.hosting &&
     w.going < w.capacity;
   const cutoff = Date.parse(w.startsAt) - 30 * 60000;
-  const allowed = enabled && active && w.testPayment === true;
+  const live = !!w.livePayment;
+  const supported = live || !!w.testPayment;
+  const allowed = enabled && active && supported;
+  const [phone, setPhone] = useState("");
+  const [consent, allow] = useState(false);
   const current = data?.find(
     (p) =>
       p.state === "pending" ||
@@ -70,12 +74,27 @@ export function usePayments(
       p.state === "refunding" ||
       p.state === "review",
   );
+  const collect =
+    review === "start" &&
+    allowed &&
+    !!w.mobileContactAllowed &&
+    !!w.contactAllowed &&
+    !(current && Date.parse(current.expiresAt) > now);
   const retry = () => {
     ask(undefined);
     refresh((n) => n + 1);
   };
   async function send(action: "start" | "refund" | "check", id?: string) {
     if (lock.current || (action === "start" && !allowed)) return;
+    const number = phone.trim().replace(/[ -]/g, "").replace(/^\+91/, "");
+    const sharing =
+      action === "start" && collect && (!!phone.trim() || consent);
+    if (sharing && !/^[6-9]\d{9}$/.test(number)) {
+      say(
+        "Enter a 10-digit Indian mobile number or clear the field and turn off WhatsApp.",
+      );
+      return;
+    }
     lock.current = true;
     wait(true);
     say("");
@@ -84,7 +103,24 @@ export function usePayments(
     try {
       const result = await request<Payment>(
         path + (id ? "/" + id + "/" + action : ""),
-        { method: "POST", body: { confirm: true } },
+        {
+          method: "POST",
+          body: {
+            confirm: true,
+            ...(live && action !== "check"
+              ? {
+                  livePayment: true,
+                  amountPaise:
+                    action === "refund" && review && review !== "start"
+                      ? review.amount
+                      : w.fee * 100,
+                }
+              : {}),
+            ...(sharing
+              ? { contact: { mobile: "+91" + number, futureWhatsapp: consent } }
+              : {}),
+          },
+        },
       );
       if (action === "start" && result.state === "pending") {
         if (
@@ -93,7 +129,7 @@ export function usePayments(
           result.amount !== w.fee * 100
         )
           throw Error();
-        setLink(result.url);
+        setLink({ id: result.id, url: result.url });
         retry();
       } else if (result.state === "pending") {
         say("Still waiting for Razorpay. Check again after checkout.");
@@ -102,7 +138,7 @@ export function usePayments(
     } catch {
       say(
         action === "refund"
-          ? "Refund unconfirmed. Check the payment and test balance in Razorpay before retrying here."
+          ? "Refund unconfirmed. Check the payment and balance in Razorpay before retrying here."
           : "Couldn’t confirm. Check the latest status before retrying. Seats may be held by other students.",
       );
       retry();
@@ -111,18 +147,28 @@ export function usePayments(
       wait(false);
     }
   }
-  if (!w.testPayment)
+  if (!supported)
     notes.push(
       "Registration unavailable for this older fee listing. Contact the host.",
     );
   else {
-    notes.push("Razorpay test mode · No real money changes hands.");
+    notes.push(
+      live
+        ? w.joined || w.hosting
+          ? "Workshop fee · ₹" + w.fee + " · Razorpay"
+          : "Pay ₹" +
+            w.fee +
+            " through Razorpay. Your spot is confirmed after payment verification."
+        : "Razorpay test mode · No real money changes hands.",
+    );
     if (w.hosting)
       notes.push(
         "Refunds require your confirmation. The seat stays registered until Razorpay processes the refund.",
       );
     if (!enabled && active && signedIn)
-      notes.push("New test payments are paused.");
+      notes.push(
+        live ? "Checkout unavailable." : "New test payments are paused.",
+      );
     if (failed) {
       notes.push("Couldn’t load payment history.");
       choices.push({ label: "Retry payment history", run: retry });
@@ -134,7 +180,17 @@ export function usePayments(
           [
             p.name,
             "₹" + p.amount / 100,
-            expired ? labels.expired : labels[p.state],
+            expired
+              ? labels.expired
+              : live
+                ? ((
+                    {
+                      paid: "Payment verified",
+                      pending: "Awaiting payment",
+                      refunded: "Refund processed",
+                    } as Record<string, string>
+                  )[p.state] ?? labels[p.state])
+                : labels[p.state],
             p.reference,
           ]
             .filter(Boolean)
@@ -179,8 +235,10 @@ export function usePayments(
         const resume = current && Date.parse(current.expiresAt) > now;
         choices.push({
           label: resume
-            ? "Resume test checkout"
-            : "Review test payment · ₹" + w.fee,
+            ? live
+              ? "Resume checkout"
+              : "Resume test checkout"
+            : (live ? "Review payment · ₹" : "Review test payment · ₹") + w.fee,
           run: () => ask("start"),
         });
       }
@@ -194,7 +252,9 @@ export function usePayments(
         choices.length = 0;
         notes.push(
           review === "start"
-            ? "Reserve one place for 30 minutes. Only a verified test payment registers you. The host can see your name and email."
+            ? live
+              ? "Reserve a spot for 30 minutes. The host can see your name and email. Return here after paying to check your status."
+              : "Reserve one place for 30 minutes. Only a verified test payment registers you. The host can see your name and email."
             : "Refund ₹" +
                 review.amount / 100 +
                 " to " +
@@ -205,20 +265,33 @@ export function usePayments(
         choices.push({
           label:
             review === "start"
-              ? "Confirm test payment · ₹" + w.fee
-              : "Confirm test refund",
+              ? (live ? "Confirm payment · ₹" : "Confirm test payment · ₹") +
+                w.fee
+              : live
+                ? "Confirm refund · ₹" + review.amount / 100
+                : "Confirm test refund",
           submit: review === "start" ? "start" : "refund",
           id: review === "start" ? undefined : review.id,
         });
         choices.push({
           label: "Go back",
           secondary: true,
-          run: () => ask(undefined),
+          run: () => {
+            setPhone("");
+            allow(false);
+            say("");
+            ask(undefined);
+          },
         });
       }
     }
   }
   return {
+    collect,
+    phone,
+    setPhone,
+    consent,
+    allow,
     trigger,
     notes,
     choices,
@@ -229,8 +302,10 @@ export function usePayments(
       allowed &&
       current?.state === "pending" &&
       Date.parse(current.expiresAt) > now
-        ? link
+        ? link?.id === current.id
+          ? link.url
+          : undefined
         : undefined,
-    login: active && !!w.testPayment && !signedIn,
+    login: active && supported && !signedIn,
   };
 }
