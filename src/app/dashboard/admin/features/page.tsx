@@ -39,11 +39,11 @@ const workshopNotes: Record<string, string> = {
   workshops: "Everyone opens attendance. Only the selected host may publish workshops or public studio events. Select no host to pause publishing.",
   workshop_attendance:"Allow the designated host to search and check in participants from one hour before start. QR requires enabled attendee passes.",
   workshop_editing:"Edit upcoming free workshops until check-in starts. Registered students receive changes only when workshop emails are enabled.",
-  workshop_contacts:"Allow optional contact sharing on free registration. Include both host and students for tests. Turning this off hides numbers.",
+  workshop_contacts:"Allow optional contact sharing on free and paid registration. Include both host and students for tests. Turning this off hides numbers.",
   workshop_passes:
     "Show registered attendees a private QR pass and calendar options. A pass does not record attendance.",
   workshop_emails:
-    "Email confirmations, withdrawals, cancellations and completed test refunds for new changes. Configure Amazon SES before enabling.",
+    "Email confirmations, withdrawals, cancellations and completed refunds for new changes. Configure email delivery before enabling.",
   workshop_reminders:
     "Schedule emails for new registrations 24 hours and 2 hours before the start. Past reminders are skipped. Configure Amazon SES first.",
 };
@@ -162,9 +162,9 @@ function Controls({ feature }: { feature: string }) {
             (feature === "public_workshop_links"
               ? "Everyone lets anyone with a link see all upcoming published workshops, including posters and full venue addresses. Test accounts only requires sign-in. Workshops must be on. Registration and payments keep their own limits."
               : feature === "paid_workshop_hosting"
-                ? "Only the single server-configured host can publish paid workshops, even with Everyone selected. Workshops and test payments must also be enabled."
+                ? "Sandbox only. Live paid hosting is restricted to the configured workshop host and requires live Razorpay credentials."
                 : feature === "workshop_payments"
-                  ? "Razorpay test checkout only. Turning off blocks new checkout. Existing links may settle and refunds remain available."
+                  ? "Razorpay test checkout only. Turning off blocks new test checkout. Live payments are independent. Existing links may settle and refunds remain available."
                   : "community" === feature
                     ? "Discover sessions, view hosts and join new sessions."
                     : "Publish, share and register for workshops. Existing participants keep access when off.")}

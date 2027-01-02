@@ -21,6 +21,7 @@ export type Workshop = {
   mobileContactAllowed?: boolean;
   pass?: { name: string; code: string; qr: string };
   publicLink?: boolean;
+  livePayment?: boolean;
   testPayment?: boolean;
   held?: number;
   draft?: boolean;
@@ -141,7 +142,7 @@ export function useCheckInWindow(w: Workshop) {
 }
 export const price = (fee: number) =>
   fee ? "₹" + fee + " per person" : "Free";
-export function payload(d: Draft, newStudio = false) {
+export function payload(d: Draft, newStudio = false, live = false) {
   const {
     title,
     category,
@@ -175,7 +176,7 @@ export function payload(d: Draft, newStudio = false) {
   )
     throw Error("Enter a whole rupee fee up to ₹100,000 and 1–500 seats.");
   const base = {
-    ...(fee > 0 ? { testPayment: true } : {}),
+    ...(fee > 0 ? live ? {livePayment:true} : { testPayment: true } : {}),
     title,
     category,
     level,
@@ -202,7 +203,7 @@ export function payload(d: Draft, newStudio = false) {
   return { ...base, venue, startsAt: start.toISOString(), minutes };
 }
 // Summarize only a complete publishable draft. Studio requests get their time in booking.
-export function previewDetails(d: Draft, mode: string, slots?: Slot[]) {
+export function previewDetails(d: Draft, mode: string, slots?: Slot[],live = false) {
   if (mode === "new" || (mode === "existing" && !d.bookingId)) return;
   try {
     const draft = payload(d);
@@ -219,7 +220,7 @@ export function previewDetails(d: Draft, mode: string, slots?: Slot[]) {
       draft.capacity +
         (draft.capacity === 1 ? " spot" : " spots") +
         " · " +
-        (draft.fee ? "Test · " : "") +
+        (draft.fee && !live ? "Test · " : "") +
         price(draft.fee),
     ];
   } catch {

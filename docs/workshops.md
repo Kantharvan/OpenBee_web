@@ -1,6 +1,6 @@
 # Workshop pilot
 
-Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. Free registration works independently of the optional Razorpay test pilot below. Live payments are excluded. Attendance and reminder controls are described below.
+Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. Free registration works independently of the optional Razorpay test pilot below. Live checkout requires separate server credentials and a designated host. Attendance and reminder controls are described below.
 
 ## Rollout
 
@@ -21,7 +21,7 @@ The new **Public workshop links** control starts Off, including for existing wor
 
 Everyone exposes **all eligible upcoming published workshops**, including posters and full venue addresses. Third parties can cache previews. Review addresses before enabling. Only share when the detail API returns `publicLink: true`. Anonymous directory browsing requires both switches set to Everyone.
 
-Registration requires sign-in and Workshops access. Keep Workshop payments limited to testers and paid hosting limited to the configured host. Turning Workshops off disables public links and new registrations. Hosts and participants retain personal access and can close, cancel or withdraw. A cancelled workshop does not cancel its studio rental.
+Registration requires sign-in and Workshops access. Keep sandbox Workshop payments limited to testers and paid hosting limited to the configured host. Turning Workshops off disables public links and new registrations. Hosts and participants retain personal access and can close, cancel or withdraw. A cancelled workshop does not cancel its studio rental.
 
 ## API under /api/v1
 
@@ -44,9 +44,17 @@ Explore workshops from /studios or open /workshops from the workspace. Invite li
 
 Apply migration 202612160002_workshop_drafts along with the workshop tables. POST /workshops/request takes the workshop fields plus studioId, dateTime and durationHours. It returns the private draft ID and booking. PATCH /workshops/:id with action publish checks host ownership, the feature setting, venue eligibility, future time and confirmed booking again. Drafts are private, including after approval. The host can resume on either client after submission. Unsaved form edits before sending stay on the current screen.
 
+## Live Razorpay checkout
+
+Deploy migration `202701020001_live_checkout` and compatible clients before configuring production. Verify merchant approval for the website and settlement bank first. Set `PAID_WORKSHOP_HOST_ID` to the single authorized host UUID. Configure a live `payment_link.paid` webhook at `POST /api/v1/workshops/razorpay/webhook` on the production API. Store `RAZORPAY_LIVE_KEY_ID`, `RAZORPAY_LIVE_KEY_SECRET` and a separate `RAZORPAY_LIVE_WEBHOOK_SECRET` only on the API. Never reuse sandbox secrets.
+
+Any live setting selects live configuration. Missing credentials block new checkout. Sandbox payment switches have no effect in live mode. Workshop access and host authorization still apply. Publish a new fee workshop with `livePayment: true`. Never convert a sandbox listing. Students and hosts must confirm live checkout and refunds with `confirm: true`, `livePayment: true` and the exact `amountPaise`. Only verified capture grants admission. To pause sales close registration, retain keys for reconciliation and refunds, and check outstanding links in the merchant dashboard.
+
+An optional `contact` object on new checkout holds the mobile and separate WhatsApp choice privately for the 30-minute reservation. Capture rechecks access before saving them to registration. Review or expiry clears pending details. Resume the existing checkout without resending contact details. Edit them after confirmation.
+
 ## Razorpay test pilot
 
-Only free workshops use ordinary registration. The new paid path is a sandbox. A test seat is not proof of funds. Do not invite real customers to pay here. Existing positive-fee workshops have no verified test marker. They retain their records and withdrawal access but cannot accept new registrations or reopen. Create a fresh sandbox workshop for testing.
+Only free workshops use ordinary registration. This section covers sandbox payments only. A test seat is not proof of funds. Do not invite real customers to pay here. Legacy fee workshops lack a payment mode. They retain their records and withdrawal access but cannot accept new registrations or reopen. Create a fresh sandbox workshop for testing.
 
 ### Enable a private rehearsal
 
@@ -92,7 +100,7 @@ Apply the backend migration `202612220001_workshop_tools` before the clients. Ne
 
 - **Workshop attendance** enables participant search and timestamped arrivals. Open a hosted workshop and use Scan QR pass or search for the attendee and confirm by name. Scanning records arrival. QR requires Workshop passes for the student. Manual arrival uses a separate opaque identifier. Check-in opens one hour before the session and closes at its end. Repeated requests return the original timestamp. A checked-in participant cannot withdraw.
 - **Workshop editing** permits reviewed changes to an upcoming free workshop until the first arrival. Studio bookings own the dates and venue. External venues allow rescheduling in IST. Capacity must cover registrations. The server rejects a stale revision. Reload before retrying an uncertain response. Existing calendar copies must be updated manually.
-- **Workshop contacts** (`workshop_contacts`) requires both host and attendee access. On free registration, attendees can skip contact entirely, provide an unverified Indian mobile for calls about that workshop, or additionally opt in to WhatsApp updates about future workshops from that host. No automatic messaging, groups or login changes. Only the authorised host roster shows these choices. Withdrawal deletes the seat and its contact. Turning off the switch hides stored numbers. Review retention and opt-out handling before outreach.
+- **Workshop contacts** (`workshop_contacts`) requires both host and attendee access. On free registration or paid checkout, attendees can skip contact entirely, provide an unverified Indian mobile for calls about that workshop, or additionally opt in to WhatsApp updates about future workshops from that host. No automatic messaging, groups or login changes. Only the authorised host roster shows these choices. Withdrawal deletes the seat and its contact. Turning off the switch hides stored numbers. Review retention and opt-out handling before outreach.
 - Deploy the additive backend migration first. When detail returns both `contactAllowed` and `mobileContactAllowed`, join may include `contact: { mobile: "+919876543210", futureWhatsapp: false }`. The boolean is mandatory with a number and defaults off in the UI. The server timestamps opt-in only when true. Older clients and servers retain workshop-only WhatsApp sharing. Never treat legacy consent as permission for future updates.
 - **Workshop emails** and **Workshop reminders** are independent. Configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SES_REGION and EMAIL_FROM on the API. Set OPENBEE_WEB_ORIGIN to a trusted HTTPS site for links. Confirm SES sending access and verify delivery to a tester inbox before opening to everyone. The API refuses to enable delivery without credentials and sender. Edits supersede old queued notices, schedule future reminder windows and send an update to eligible registrants. Check actual inbox delivery separately from queue acceptance.
 

@@ -194,7 +194,7 @@ async function resize(file: File) {
   }
 }
 function Create({source}:{source?:Workshop}) {
-  const { paidHosting } = useFeatures();
+  const { paidHosting,livePayments } = useFeatures();
   const { user } = useAuth();
   const [mode, choose] = useState("external");
   const [studio, select] = useState<Studio>();
@@ -214,7 +214,7 @@ function Create({source}:{source?:Workshop}) {
     try {
       if (!paidHosting && Number(d.fee) > 0)
         throw Error("Paid hosting unavailable. Reset the fee to zero.");
-      body = {...payload(d, mode === "new"),...guidePayload(guide)};
+      body = {...payload(d, mode === "new",livePayments),...guidePayload(guide)};
       if (mode === "new") {
         if (!studio) throw Error("Choose a studio.");
         reserve(body);
@@ -240,7 +240,7 @@ function Create({source}:{source?:Workshop}) {
       say("Publication unconfirmed. Check My workshops before trying again.");
     }
   }
-  const summary = previewDetails(d, mode, slots.data);
+  const summary = previewDetails(d, mode, slots.data,livePayments);
   const field = (k: keyof typeof labels) => {
     const props = {
       value: d[k],
@@ -492,8 +492,7 @@ function Create({source}:{source?:Workshop}) {
         )}
         {paidHosting && (
           <p>
-            A fee above ₹0 requires Razorpay test checkout. No real money will
-            be collected.
+            {livePayments ? "Students pay the listed fee through Razorpay. You’re responsible for refunds." : "A fee above ₹0 requires Razorpay test checkout. No real money will be collected."}
           </p>
         )}
         {summary && (
@@ -651,40 +650,7 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
           <Link className="underline" href="/privacy" target="_blank" rel="noopener">Privacy</Link>{" · "}
           <Link className="underline" href="/cancellation" target="_blank" rel="noopener">Cancellations</Link>
         </p>
-        {w.contactAllowed && w.mobileContactAllowed && (
-          <div className="space-y-3 border-t border-border pt-3 text-sm">
-            <label className="block">
-              Mobile number (optional)
-              <input
-                type="tel"
-                autoComplete="off"
-                disabled={busy}
-                className={t.inputField + " mt-1 w-full"}
-                placeholder="+91  ·  10-digit Indian number"
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (!e.target.value.trim()) allow(false);
-                  say("");
-                }}
-              />
-            </label>
-            <p>The host can call you about this workshop if you add a number.</p>
-            <label className="flex gap-3 items-center">
-              <input
-                className="size-5 shrink-0 accent-brand"
-                type="checkbox"
-                disabled={busy}
-                checked={consent}
-                onChange={(e) => {
-                  allow(e.target.checked);
-                  say("");
-                }}
-              />
-              Send me WhatsApp updates about future workshops from this host
-            </label>
-          </div>
-        )}
+        {w.contactAllowed && w.mobileContactAllowed && <ContactFields {...{phone,setPhone,consent,allow,busy,say}}/>}
         {w.contactAllowed && !w.mobileContactAllowed && (
           <>
             <label className="flex gap-3 items-center border-t border-border pt-3 text-sm">
@@ -828,8 +794,8 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
               <h2 className="text-xl font-bold">
                 {actions[review]} · {w.title}?
               </h2>
-              {w.testPayment && review === "cancel" && (
-                <p>The host must process any test refunds separately.</p>
+              {(w.testPayment || w.livePayment) && review === "cancel" && (
+                <p>The host must process refunds separately.</p>
               )}
               {review === "cancel" && (
                 <p>This cannot be undone. Studio bookings remain separate.</p>
@@ -966,12 +932,49 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
   );
 }
 
+function ContactFields({phone,setPhone,consent,allow,busy,say}:{phone:string;setPhone:(v:string)=>void;consent:boolean;allow:(v:boolean)=>void;busy:boolean;say:(v:string)=>void}) {
+
+ return (
+          <div className="space-y-3 border-t border-border pt-3 text-sm">
+            <label className="block">
+              Mobile number (optional)
+              <input
+                type="tel"
+                autoComplete="off"
+                disabled={busy}
+                className={t.inputField + " mt-1 w-full"}
+                placeholder="+91  ·  10-digit Indian number"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (!e.target.value.trim()) allow(false);
+                  say("");
+                }}
+              />
+            </label>
+            <p>The host can call you about this workshop if you add a number.</p>
+            <label className="flex gap-3 items-center">
+              <input
+                className="size-5 shrink-0 accent-brand"
+                type="checkbox"
+                disabled={busy}
+                checked={consent}
+                onChange={(e) => {
+                  allow(e.target.checked);
+                  say("");
+                }}
+              />
+              Send me WhatsApp updates about future workshops from this host
+            </label>
+          </div>
+        );
+}
 function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
   const { user } = useAuth();
-  const { payments } = useFeatures();
-  const panel = usePayments(w, apiRequest, !!user?.role, payments, reload);
+  const { payments,livePayments } = useFeatures();
+  const panel = usePayments(w, apiRequest, !!user?.role, payments && !!w.livePayment===livePayments, reload);
   return (
-    <section aria-label="Test payments" className="surface-card p-4 space-y-3">
+    <section aria-label={w.livePayment?"Payments":"Test payments"} className="surface-card p-4 space-y-3">
       {panel.notes.map((note, i) => (
         <p
           className={i === 0 ? "font-bold text-brand-soft" : "text-sm"}
@@ -980,6 +983,7 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
           {note}
         </p>
       ))}
+      {panel.collect && <ContactFields {...panel}/>}
       {panel.message && <p role="status">{panel.message}</p>}
       {panel.login && (
         <Link
@@ -1000,7 +1004,7 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open Razorpay test checkout
+          {w.livePayment?"Open Razorpay checkout":"Open Razorpay test checkout"}
         </a>
       )}
       {panel.choices.map((c) => (
@@ -1056,7 +1060,7 @@ function Invite({ w,slot }: { w: Workshop;slot:HTMLDivElement|null }) {
     !w.draft &&
     w.going + (w.held ?? 0) < w.capacity &&
     (w.fee === 0 ||
-      (w.testPayment && Date.parse(w.startsAt) - now > 30 * 60000));
+      ((w.testPayment || w.livePayment) && Date.parse(w.startsAt) - now > 30 * 60000));
   return (
     <article className="space-y-5">
       {w.poster && <Poster data={w.poster} />}

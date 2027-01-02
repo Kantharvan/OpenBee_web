@@ -16,6 +16,7 @@ async function setup(page: Page, role = "student", enabled = true) {
     fail: false,
     full: false,
     publicLink: false,
+    live:false,
     paid: false,
     payments: false,
     hosting: true,
@@ -51,6 +52,7 @@ async function setup(page: Page, role = "student", enabled = true) {
           workshops: {
             enabled,
             revision: 2,
+            livePayments:state.live,
             payments: state.payments,
             hosting: state.hosting,
             paidHosting: state.paidHosting,
@@ -67,7 +69,11 @@ async function setup(page: Page, role = "student", enabled = true) {
         });
         if (route.request().method() === "GET")
           return send(state.payState ? [row()] : []);
-        expect(route.request().postDataJSON()).toEqual({ confirm: true });
+        if (state.live && !path.endsWith('/check')) {
+          const body=route.request().postDataJSON();
+          expect(body).toMatchObject({confirm:true,livePayment:true,amountPaise:49900});
+          state.contact=body.contact;
+        } else expect(route.request().postDataJSON()).toEqual({ confirm: true });
         if (path.endsWith("/check")) {
           state.writes.push("check");
           if (state.fail) return send({}, 503);
@@ -149,7 +155,8 @@ async function setup(page: Page, role = "student", enabled = true) {
         level: "Beginner",
         description: "Bring water",
         fee: state.paid ? 499 : 0,
-        testPayment: state.paid,
+        livePayment:state.live,
+        testPayment: state.paid && !state.live,
         capacity: 8,
         going: state.full ? 8 : 1,
         host: "Host",
@@ -1501,3 +1508,34 @@ test("workshop sign-in keeps the Google button aligned on narrow phones and resi
   await expect(page).toHaveURL(detail);
   expect(state.writes).toEqual([]);
 });
+
+for(const choice of ['skip','phone','updates'] as const){
+  test('live checkout collects optional contact only at confirmation · '+choice, async({page})=>{
+    const state=await setup(page);
+    state.live=state.paid=state.payments=state.mobileContact=state.tools=true;
+    await page.goto(detail);
+    await expect(page.getByText(/No real money/)).toHaveCount(0);
+    await click(page,'Review payment · ₹499');
+    const opt=page.getByRole(mobile?'switch':'checkbox',{name:/Send me WhatsApp/});
+    await expect(opt).not.toBeChecked();
+    if(choice!=='skip'){
+      const phone=page.getByLabel('Mobile number (optional)',{exact:true});
+      await phone.fill('123');
+      await click(page,'Confirm payment · ₹499');
+      await expect(page.getByText(/Enter a 10-digit Indian mobile/)).toBeVisible();
+      await phone.fill('98765 43210');
+      if(choice==='updates') await opt.click();
+    }
+    expect(state.writes).toEqual([]);
+    await click(page,'Confirm payment · ₹499');
+    await expect(page.getByText('Open Razorpay checkout')).toBeVisible();
+    expect(state.contact).toEqual(choice==='skip'?undefined:{mobile:'+919876543210',futureWhatsapp:choice==='updates'});
+    expect(state.writes).toEqual(['start']);
+    await page.reload();
+    await click(page,'Resume checkout');
+    await expect(opt).toHaveCount(0);
+    await click(page,'Go back');
+    await click(page,'Check payment status');
+    await expect(page.getByText(/Payment verified/)).toBeVisible();
+  });
+}
