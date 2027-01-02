@@ -89,6 +89,10 @@ const pages = {
         "Check the date, time, level and venue before confirming. A shared link alone does not reserve a place. Your place is reserved once OpenBee confirms your registration. Each registration covers one person. Paid registration requires a verified payment. If you were charged without receiving a pass, check payment status and contact us before paying again.",
       ],
       [
+        "Refunds",
+        "If OpenBee cancels a workshop, you’ll receive a full refund. For other requests, contact us with your workshop name and date. We review each request individually.",
+      ],
+      [
         "Taking part",
         "Respect other participants, the host and the venue. Ask before photographing or recording others. Tell the host if you need help or an adjustment. Stop if you feel unsafe.",
       ],
@@ -138,6 +142,9 @@ export function Info({ page }: { page: InfoPage }) {
               <section className="py-5" key={heading}>
                 <h2 className="text-xl font-semibold">{heading}</h2>
                 <p className="mt-2 text-text-secondary leading-7">{body}</p>
+                {heading === "Refunds" && (
+                  <Link href="/contact" className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">Contact OpenBee</Link>
+                )}
                 {address && (
                   <a
                     className="inline-block py-3 font-semibold underline underline-offset-4"

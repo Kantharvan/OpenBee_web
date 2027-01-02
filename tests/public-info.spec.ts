@@ -30,6 +30,10 @@ for (const colorScheme of ["light", "dark"] as const) {
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).toBe(true);
+      if (link === "Terms") {
+        await expect(page.getByText(/If OpenBee cancels a workshop, you’ll receive a full refund/)).toBeVisible();
+        await expect(page.getByRole("link",{name:"Contact OpenBee"})).toHaveAttribute("href","/contact");
+      }
       if (link === "Contact")
         await page.screenshot({
           path: info.outputPath(link + ".png"),
