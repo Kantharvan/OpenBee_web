@@ -23,7 +23,7 @@ const tabs = [
   ],
 ];
 
-export function SiteHeader({ location, hideTabs = false,right }: {right?:ReactNode; location?: string; hideTabs?: boolean }) {
+export function SiteHeader({ location, hideTabs = false,brandOnly = false,right }: {brandOnly?: boolean; right?:ReactNode; location?: string; hideTabs?: boolean }) {
   const { user } = useAuth();
   const path = usePathname();
   const home = path === "/studios";
@@ -38,7 +38,7 @@ export function SiteHeader({ location, hideTabs = false,right }: {right?:ReactNo
       : "Discover";
   return (
     <>
-      <header className="site-header">
+      <header className={brandOnly ? "site-header site-brand-only" : "site-header"}>
         <Link href="/studios" aria-label="OpenBee home" className="wordmark">
           <picture>
             <source
@@ -58,7 +58,7 @@ export function SiteHeader({ location, hideTabs = false,right }: {right?:ReactNo
             open<span>bee</span>
           </span>
         </Link>
-        <nav
+        {!brandOnly && <nav
           aria-label="Main navigation"
           className="flex items-center gap-5 text-sm"
         >
@@ -102,7 +102,7 @@ export function SiteHeader({ location, hideTabs = false,right }: {right?:ReactNo
           >
             {user ? (workshop ? "Workshops" : "My workspace") : "Sign in"}
           </Link>}
-        </nav>
+        </nav>}
       </header>
       {!hideTabs && /^(\/studios|\/sessions|\/workshops|\/dashboard)(\/|$)/.test(path) && (
         <nav className="app-tabs" aria-label="App navigation">

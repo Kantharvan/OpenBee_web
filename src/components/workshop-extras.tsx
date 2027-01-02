@@ -194,21 +194,24 @@ export function ReturnCard({ path }: { path: string }) {
   const [notice, say] = useState("");
 
   return (
-    <div className="space-y-3">
+    <div className="mb-6 space-y-3 text-left wrap-anywhere empty:hidden">
       {w?.title && (
-        <div className="flex items-center gap-3 rounded-xl bg-brand/10 p-3">
+        <div className="flex items-center gap-3 rounded-2xl bg-brand/10 p-4">
           {w.poster && (
             <Image
               unoptimized
               width={60}
               height={75}
+              className="w-14 shrink-0 rounded-lg"
               alt=""
               src={"data:image/jpeg;base64," + w.poster}
             />
           )}
           <div>
-            <strong>{w.title}</strong>
-            <p className="text-sm">{when(w.startsAt)}</p>
+            <strong className="block leading-snug">{w.title}</strong>
+            <time dateTime={w.startsAt} className="mt-1 block text-sm text-text-secondary">
+              {when(w.startsAt)}
+            </time>
           </div>
         </div>
       )}

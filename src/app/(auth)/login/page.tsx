@@ -3,7 +3,7 @@
 import {ReturnCard} from "@/components/workshop-extras";
 import {updateUserProfile} from "@/lib/api/users";
 import { InfoLinks } from "@/components/ui/info-links";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { studioReturnPath } from "@/lib/booking/return-path";
@@ -19,7 +19,18 @@ function rememberWorkshop(path:string){
 }
 function LoginContent() {
   const next = studioReturnPath(useSearchParams().get("next"));
-  const feedback = next?.startsWith("/workshops/") && next.endsWith("?feedback=1");
+  const workshop = next?.startsWith("/workshops/") ? next.split("?")[0] : undefined;
+  const feedback = workshop && next?.endsWith("?feedback=1");
+  const googleContainer = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(280);
+  useEffect(() => {
+    if (!workshop || !googleContainer.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width) setWidth(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(googleContainer.current);
+    return () => observer.disconnect();
+  }, [workshop]);
   const [phone, setPhone] = useState("");
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -103,17 +114,18 @@ function LoginContent() {
 
   return (
     <AuthShell
+      workshop={workshop}
       title={feedback ? "Workshop feedback" : next?.startsWith("/workshops/") ? "Join the workshop" : "A space is waiting for you"}
       description={
         feedback ? "Sign in with the account you used to check in. You’ll return directly to feedback." :
-        next?.startsWith("/workshops/") ? "Sign in to return to your workshop and review registration." : next?.startsWith("/studios/")
+        next?.startsWith("/workshops/") ? "Sign in to review your registration." : next?.startsWith("/studios/")
           ? "Sign in to continue your booking. Your selected time will be checked again."
           : "Sign in to book spaces and manage your sessions."
       }
     >
       {!feedback&&next?.startsWith("/workshops/")&&<ReturnCard path={next}/>}
       {otpLogin && (
-      <form onSubmit={handleSendOTP} className="flex flex-col gap-4">
+      <form onSubmit={handleSendOTP} className="flex flex-col gap-4 text-left">
         <div
           className={`flex items-center gap-2 ${t.input} border ${t.borderInput} rounded-xl px-4 h-12 focus-within:border-brand transition-colors`}
         >
@@ -167,8 +179,9 @@ function LoginContent() {
               {googleError}
             </p>
           )}
-          <div className="google-signin">
+          <div ref={googleContainer} className="google-signin">
             <GoogleLogin
+              key={workshop ? width : "default"}
               onSuccess={handleGoogleSuccess}
               onError={() =>
                 setGoogleError("Google sign-in was cancelled or failed.")
@@ -178,15 +191,17 @@ function LoginContent() {
               shape="pill"
               size="large"
               text="continue_with"
-              width="280"
+              width={workshop ? width : 280}
             />
           </div>
         </>
       )}
+      {!workshop && <>
       <Link href={next && !next.startsWith("/dashboard") ? next : "/studios"} className="back-link mt-6">
         ← {next?.startsWith("/studios/") ? "Back to your studio" : next ? "Go back" : "Explore studios first"}
       </Link>
       <InfoLinks />
+      </>}
     </AuthShell>
   );
 }
