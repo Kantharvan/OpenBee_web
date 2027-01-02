@@ -153,15 +153,6 @@ export function PassTools({ w }: { w: Workshop }) {
                   onChange={(e) => p.setMobile(e.target.value)}
                 />
               </label>
-              <label className="block py-4">
-                <input
-                  disabled={p.busy}
-                  type="checkbox"
-                  checked={p.opt}
-                  onChange={(e) => p.setOpt(e.target.checked)}
-                />{" "}
-                Allow this host to WhatsApp me about future workshops
-              </label>
               <button
                 className="button-secondary"
                 disabled={p.busy}
@@ -176,7 +167,7 @@ export function PassTools({ w }: { w: Workshop }) {
             className="underline p-3"
             onClick={() => p.send("remove")}
           >
-            Remove number and consent
+            Remove number
           </button>
         </details>
       )}

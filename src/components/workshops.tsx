@@ -552,8 +552,6 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
     roster,
     phone,
     setPhone,
-    consent,
-    allow,
     clearContact,
     say,
     review,
@@ -648,44 +646,9 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
         </div>
         <p className="text-sm text-text-secondary">
           The host will see your name and email if available.{" "}
-          <Link className="underline" href="/privacy" target="_blank" rel="noopener">Privacy</Link>{" · "}
-          <Link className="underline" href="/cancellation" target="_blank" rel="noopener">Cancellations</Link>
+          <Link className="underline" href="/privacy" target="_blank" rel="noopener">Privacy</Link>
         </p>
-        {w.contactAllowed && w.mobileContactAllowed && <ContactFields {...{phone,setPhone,consent,allow,busy,say}}/>}
-        {w.contactAllowed && !w.mobileContactAllowed && (
-          <>
-            <label className="flex gap-3 items-center border-t border-border pt-3 text-sm">
-              <input
-                className="size-5 shrink-0 accent-brand"
-                type="checkbox"
-                disabled={busy}
-                checked={consent}
-                onChange={(e) => {
-                  allow(e.target.checked);
-                  setPhone("");
-                  say("");
-                }}
-              />
-              Share my WhatsApp number with the host for this workshop only
-              (optional)
-            </label>
-            {consent && (
-              <input
-                disabled={busy}
-                type="tel"
-                className={t.inputField + " w-full"}
-                aria-label="WhatsApp number"
-                placeholder="10-digit Indian number"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  say("");
-                }}
-              />
-            )}
-          </>
-        )}
+        {w.contactAllowed && w.mobileContactAllowed && <ContactFields {...{phone,setPhone,busy,say}}/>}
         {message && <p role="alert">{message}</p>}
 
         <button
@@ -933,42 +896,33 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
   );
 }
 
-function ContactFields({phone,setPhone,consent,allow,busy,say}:{phone:string;setPhone:(v:string)=>void;consent:boolean;allow:(v:boolean)=>void;busy:boolean;say:(v:string)=>void}) {
-
- return (
-          <div className="space-y-3 border-t border-border pt-3 text-sm">
-            <label className="block">
-              Mobile number (optional)
-              <input
-                type="tel"
-                autoComplete="off"
-                disabled={busy}
-                className={t.inputField + " mt-1 w-full"}
-                placeholder="+91  ·  10-digit Indian number"
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (!e.target.value.trim()) allow(false);
-                  say("");
-                }}
-              />
-            </label>
-            <p>The host can call you about this workshop if you add a number.</p>
-            <label className="flex gap-3 items-center">
-              <input
-                className="size-5 shrink-0 accent-brand"
-                type="checkbox"
-                disabled={busy}
-                checked={consent}
-                onChange={(e) => {
-                  allow(e.target.checked);
-                  say("");
-                }}
-              />
-              Send me WhatsApp updates about future workshops from this host
-            </label>
-          </div>
-        );
+function ContactFields({ phone, setPhone, busy, say }: {
+  phone: string;
+  setPhone: (value: string) => void;
+  busy: boolean;
+  say: (message: string) => void;
+}) {
+  return (
+    <div className="space-y-2 text-sm">
+      <label className="block font-semibold">
+        Mobile number
+        <input
+          type="tel"
+          autoComplete="tel"
+          required
+          disabled={busy}
+          className={t.inputField + " mt-2 w-full"}
+          placeholder="+91  ·  10-digit Indian number"
+          value={phone}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            say("");
+          }}
+        />
+      </label>
+      <p className="text-text-secondary">For workshop updates from your host.</p>
+    </div>
+  );
 }
 function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
   const { user } = useAuth();
@@ -984,7 +938,7 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
           {note}
         </p>
       ))}
-      {panel.collect && <><ContactFields {...panel}/><p className="text-sm text-text-secondary">If you enter a number, we’ll also prefill it in Razorpay.</p></>}
+      {panel.collect && <ContactFields {...panel}/>}
       {panel.message && <p role="status">{panel.message}</p>}
       {panel.login && (
         <Link

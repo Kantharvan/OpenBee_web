@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { when, type Workshop } from "./workshops";
+import type { Workshop } from "./workshops";
 import { useRead, type Transport } from "./api/use-read";
 
 import { openCheckout, type Order } from "./standard-checkout";
@@ -69,7 +69,7 @@ export function usePayments(
   const supported = live || !!w.testPayment;
   const allowed = enabled && active && supported;
   const [phone, setPhone] = useState("");
-  const [consent, allow] = useState(false);
+
   const current = data?.find(
     (p) =>
       p.state === "pending" ||
@@ -90,12 +90,20 @@ export function usePayments(
   async function send(action: "start" | "refund" | "check", id?: string) {
     if (lock.current || (action === "start" && !allowed)) return;
     const number = phone.trim().replace(/[ -]/g, "").replace(/^\+91/, "");
-    const sharing =
-      action === "start" && collect && (!!phone.trim() || consent);
+    const sharing = action === "start" && collect;
+    if (
+      action === "start" &&
+      !collect &&
+      !(
+        current?.state === "pending" &&
+        Date.parse(current.expiresAt) > Date.now()
+      )
+    ) {
+      say("Mobile registration is unavailable. Refresh and try again.");
+      return;
+    }
     if (sharing && !/^[6-9]\d{9}$/.test(number)) {
-      say(
-        "Enter a 10-digit Indian mobile number or clear the field and turn off WhatsApp.",
-      );
+      say("Enter a 10-digit Indian mobile number.");
       return;
     }
     lock.current = true;
@@ -121,7 +129,7 @@ export function usePayments(
                 }
               : {}),
             ...(sharing
-              ? { contact: { mobile: "+91" + number, futureWhatsapp: consent } }
+              ? { contact: { mobile: "+91" + number, futureWhatsapp: false } }
               : {}),
           },
         },
@@ -136,17 +144,12 @@ export function usePayments(
           return;
         }
         if (result.checkout) {
-          const contact =
-            sharing || (current && !collect && /^[6-9]\d{9}$/.test(number))
-              ? "+91" + number
-              : undefined;
           say("Opening Razorpay…");
           const receipt = await openCheckout(
             result.checkout,
             live,
             result.amount,
             result.expiresAt,
-            contact,
           );
           if (!receipt) {
             say(
@@ -197,7 +200,7 @@ export function usePayments(
           ? "Razorpay couldn’t open. Check your connection and resume checkout."
           : action === "refund"
             ? "Refund unconfirmed. Check the payment and balance in Razorpay before retrying here."
-            : "Couldn’t confirm. Check the latest status before retrying. Seats may be held by other students.",
+            : "Couldn’t confirm. Check the latest status before retrying.",
       );
       retry();
     } finally {
@@ -210,16 +213,8 @@ export function usePayments(
       "Registration unavailable for this older fee listing. Contact the host.",
     );
   else {
-    if (!w.joined || !live)
-      notes.push(
-        live
-          ? w.joined || w.hosting
-            ? "Workshop fee · ₹" + w.fee + " · Razorpay"
-            : "Pay ₹" +
-              w.fee +
-              " through Razorpay. Your spot is confirmed after payment verification."
-          : "Razorpay test mode · No real money changes hands.",
-      );
+    if (!live) notes.push("Razorpay test mode · No real money changes hands.");
+    else if (w.hosting) notes.push("Workshop fee · ₹" + w.fee + " · Razorpay");
     if (w.hosting)
       notes.push(
         "Refunds require your confirmation. The seat stays registered until Razorpay processes the refund.",
@@ -234,6 +229,14 @@ export function usePayments(
     } else if (signedIn && !data) notes.push("Checking payments…");
     else if (data) {
       for (const p of data) {
+        if (!w.hosting && (p.state === "refunded" || p.state === "refunding")) {
+          notes.push(
+            p.state === "refunded"
+              ? "Previous registration closed"
+              : "Registration update in progress",
+          );
+          continue;
+        }
         const expired = p.state === "pending" && Date.parse(p.expiresAt) <= now;
         notes.push(
           [
@@ -268,11 +271,7 @@ export function usePayments(
           });
         if (!w.hosting && p.state === "pending") {
           if (!expired)
-            notes.push(
-              "Seat held until " +
-                when(p.expiresAt) +
-                ". Check status if you’ve already paid.",
-            );
+            notes.push("If you already paid, check your payment status first.");
           choices.push({
             label: "Check payment status",
             submit: "check",
@@ -294,7 +293,9 @@ export function usePayments(
             ? live
               ? "Resume checkout"
               : "Resume test checkout"
-            : (live ? "Review payment · ₹" : "Review test payment · ₹") + w.fee,
+            : live
+              ? "Register"
+              : "Review test payment · ₹" + w.fee,
           run: () => ask("start"),
         });
       }
@@ -306,18 +307,15 @@ export function usePayments(
         });
       if (review && (review !== "start" || canStart)) {
         choices.length = 0;
-        notes.push(
-          review === "start"
-            ? live
-              ? "Your spot is held for 30 minutes. The host can see your name and email. Razorpay opens here."
-              : "Reserve one place for 30 minutes. Only a verified test payment registers you. The host can see your name and email."
-            : "Refund ₹" +
-                review.amount / 100 +
-                " to " +
-                (review.name || "this member") +
-                "? " +
-                review.reference,
-        );
+        if (review !== "start")
+          notes.push(
+            "Refund ₹" +
+              review.amount / 100 +
+              " to " +
+              (review.name || "this member") +
+              "? " +
+              review.reference,
+          );
         choices.push({
           label:
             review === "start"
@@ -333,7 +331,7 @@ export function usePayments(
           secondary: true,
           run: () => {
             setPhone("");
-            allow(false);
+
             say("");
             ask(undefined);
           },
@@ -345,8 +343,7 @@ export function usePayments(
     collect,
     phone,
     setPhone,
-    consent,
-    allow,
+
     trigger,
     notes,
     choices,

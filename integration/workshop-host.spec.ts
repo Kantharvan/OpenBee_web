@@ -97,28 +97,8 @@ test("free workshop with real registration, reschedule and arrival", async ({
     );
     await attendee.goto(page.url());
     await click(attendee, "Register");
-    const mobileField = attendee.getByLabel("Mobile number (optional)", {
-      exact: true,
-    });
-    await expect(
-      mobileField.or(
-        attendee.getByRole("checkbox", { name: /Share my WhatsApp/ }),
-      ),
-    ).toBeVisible();
-    const supportsMobile = await mobileField.isVisible();
-    if (supportsMobile) {
-      await mobileField.fill("9876543210");
-      await attendee
-        .getByRole("checkbox", { name: /Send me WhatsApp/ })
-        .click();
-    } else {
-      await attendee
-        .getByRole("checkbox", { name: /Share my WhatsApp/ })
-        .check();
-      await attendee
-        .getByLabel("WhatsApp number", { exact: true })
-        .fill("9876543210");
-    }
+    await attendee.getByLabel("Mobile number", {exact: true}).fill("9876543210");
+    await expect(attendee.getByRole("checkbox", {name: /WhatsApp/})).toHaveCount(0);
     await click(attendee, "Confirm registration");
     await expect(
       attendee.getByText("Your workshop pass", { exact: true }),
@@ -131,11 +111,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
     ).toHaveCount(0);
     await click(page, "Refresh roster");
     await expect(page.getByText(/919876543210/)).toBeVisible();
-    if (supportsMobile) {
-      await expect(
-        page.getByText(/Opted in to future workshop updates/),
-      ).toBeVisible();
-    }
+    await expect(page.getByText(/Opted in to future workshop updates/)).toHaveCount(0);
     await page.getByText("Insights & feedback", { exact: true }).click();
     await expect(page.getByText(/1 of 2 tracked browsers/)).toBeVisible();
     await expect(page.getByText("50%", { exact: true })).toBeVisible();
