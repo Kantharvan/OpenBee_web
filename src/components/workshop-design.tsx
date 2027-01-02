@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { workshopLink } from "@/lib/workshop-links";
 import { type Workshop, price, status, directions } from "@/lib/workshops";
 export const hints = {
   title: "e.g. Afro grooves",
@@ -58,19 +60,23 @@ export function Cover({ title, category, level, poster, host, compactHost }: Cov
       <header
         className={
           poster
-            ? "space-y-2"
+            ? "workshop-photo"
             : "workshop-cover" +
               (host ? " workshop-invite" : "") +
               (space ? " workshop-space" : "")
         }
       >
-        <div className={poster ? "space-y-2" : "relative w-[59%] space-y-2"}>
-          <p className="text-xs font-bold uppercase tracking-wider">
+        {poster && (
+          <Image fill unoptimized src={"data:image/jpeg;base64," + poster}
+            alt="Workshop poster" className="object-cover object-[center_35%]" />
+        )}
+        <div className={poster ? "relative w-full space-y-1" : "relative w-[59%] space-y-2"}>
+          <p className="text-xs font-bold uppercase tracking-wider text-balance">
             {category.trim()
               ? [category, level].filter(Boolean).join(" · ")
               : "Workshop preview"}
           </p>
-          <Title className={"text-3xl sm:text-4xl font-extrabold tracking-tight"+(title.split(/\s+/).some(word=>word.length>8)?" long-workshop-title":"")}>
+          <Title className={"text-3xl sm:text-4xl font-extrabold tracking-tight text-balance"+(title.split(/\s+/).some(word=>word.length>8)?" long-workshop-title":"")}>
             {title.trim() || "Your workshop"}
           </Title>
         </div>
@@ -143,6 +149,8 @@ export function WorkshopTime({
   );
 }
 export function Schedule({ w }: { w: Workshop }) {
+  const map = workshopLink("mapEmbedUrl", w.guide?.mapEmbedUrl);
+  const song = workshopLink("songUrl", w.guide?.songUrl);
   return (
     <div className="space-y-4">
       <WorkshopTime w={w} />
@@ -150,8 +158,29 @@ export function Schedule({ w }: { w: Workshop }) {
         <h2 className="text-xs font-bold tracking-wider uppercase text-brand-soft">
           Venue
         </h2>
-        <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4" href={directions(w.venue)} target="_blank" rel="noopener noreferrer" title="Open venue in Google Maps">{w.venue}</a>
+        {map ? (
+          <p className="font-semibold mt-1 mb-3">{w.venue}</p>
+        ) : (
+          <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4" href={directions(w.venue,w.guide)} target="_blank" rel="noopener noreferrer" title="Open venue in Google Maps">{w.venue}</a>
+        )}
+        {map && (
+          <iframe src={map} title={"Map of " + w.venue} loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
+            className="block w-full h-36 sm:h-44 rounded-2xl border border-border bg-bg-input" />
+        )}
       </div>
+      {song && (
+        <a href={song} target="_blank" rel="noopener noreferrer"
+          className="flex items-center gap-3 rounded-2xl bg-bg-card border border-border px-4 py-3 hover:border-brand">
+          <svg aria-hidden="true" width="32" height="24" viewBox="0 0 32 24" className="shrink-0">
+            <rect x="0" y="1" width="32" height="22" rx="6" fill="#e52020"/>
+            <path fill="white" d="M13 7v10l8-5z"/>
+          </svg>
+          <span className="min-w-0"><span className="block text-xs text-text-secondary">Workshop song</span>
+            <strong className="underline underline-offset-4">{w.guide?.songTitle || "Listen on YouTube"}</strong></span>
+          <span className="ml-auto text-sm font-semibold text-text-secondary">YouTube</span>
+        </a>
+      )}
     </div>
   );
 }

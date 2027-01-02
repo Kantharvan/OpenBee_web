@@ -63,7 +63,7 @@ const pages = {
       ],
       [
         "Service providers",
-        "Google helps with sign-in. Razorpay processes paid workshop checkouts. We store payment references, amounts and status for verification and support. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
+        "Google helps with sign-in and delivers embedded venue maps. Loading a map shares your IP address and browser information with Google. Song links open YouTube only when selected. Razorpay processes paid workshop checkouts. We store payment references, amounts and status for verification and support. Vercel, Railway and Cloudflare support hosting, storage and security. Resend or Amazon SES delivers service emails, which can include your private QR pass. Choosing Google Calendar opens Google with the workshop name, time and venue. Providers may process data outside India.",
       ],
       [
         "Security and retention",

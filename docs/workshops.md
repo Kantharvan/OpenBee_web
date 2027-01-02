@@ -134,7 +134,7 @@ For a free workshop, the registration action stays within reach while reading th
 
 ### Student invitation and ticket
 
-A host poster replaces the default cover artwork. The host badge uses an initial from the public name. Free registration opens a slide-up confirmation sheet. Dismissing the sheet clears the optional contact choice and leaves the invitation open. While submitting, dismissal and repeated confirmation are blocked.
+Use **Add cover photo** in the host form to preview a JPEG, PNG or WebP behind the style and workshop title. Landscape photos work best. Keep the subject near the upper middle and avoid printed text in the image. Change or remove the photo before publishing. Without a photo, the default cover illustration remains. The host badge uses an initial from the public name. Free registration opens a slide-up confirmation sheet. Dismissing the sheet clears the optional contact choice and leaves the invitation open. While submitting, dismissal and repeated confirmation are blocked.
 
 The private ticket requires a confirmed attendee with a pass returned by the API. Draft, cancelled, host and checked-in views omit it. Directions open Google Maps with the venue as the destination. The QR and pass code stay out of the map and calendar links.
 
@@ -177,3 +177,11 @@ The QR points to the same workshop with `?feedback=1`. It contains no seat ID or
 The count shows responses out of checked-in participants. Poll every five seconds only while displaying the board in the foreground. A lost connection displays the last known count with a reconnecting message. Deploy the backend and additive `202612310002_feedback_open` migration, then the web feedback route before distributing the mobile change.
 
 [Phone QR](workshop-feedback-qr.png) · [Laptop QR](workshop-feedback-laptop.png). These screenshots use a sample workshop and do not accept responses.
+
+### Workshop music and venue links
+
+Open **Song, map & instructor details** when creating a workshop or editing an eligible free workshop. Add a YouTube watch or youtu.be link and an optional song title. The invitation opens YouTube on tap and does not load a video player.
+
+For a precise venue, add the Google Maps share link. Use Google Maps → Share → Embed a map and paste the iframe into the embed field if you also want a compact preview. Only the approved Google Maps embed URL is stored. When a map is embedded, the invitation shows a plain venue name above the interactive map. Otherwise the name links to directions. The pass keeps its directions link with a Google Maps name search as the fallback. Changing venues requires replacing or clearing previous map links.
+
+Deploy the API guide schema before publishing workshops with these optional fields. Existing guides and payments need no migration.

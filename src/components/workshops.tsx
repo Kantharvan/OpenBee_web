@@ -215,7 +215,13 @@ function Create({source}:{source?:Workshop}) {
     try {
       if (!paidHosting && Number(d.fee) > 0)
         throw Error("Paid hosting unavailable. Reset the fee to zero.");
-      body = {...payload(d, mode === "new",livePayments),...guidePayload(guide)};
+      const links = guidePayload(guide);
+      if (source && (mode !== "external" || d.venue !== source.venue) &&
+          ((guide.mapUrl && guide.mapUrl === source.guide?.mapUrl) ||
+           (guide.mapEmbedUrl && guide.mapEmbedUrl === source.guide?.mapEmbedUrl))) {
+        throw Error("The venue has changed. Replace or clear the copied map links.");
+      }
+      body = {...payload(d, mode === "new",livePayments),...links};
       if (mode === "new") {
         if (!studio) throw Error("Choose a studio.");
         reserve(body);
@@ -326,10 +332,9 @@ function Create({source}:{source?:Workshop}) {
       }}
     >
       <fieldset disabled={busy || unknown} className="space-y-4 min-w-0">
-        {d.poster && <Poster data={d.poster} />}
         <Cover {...d} />
         <label className="workshop-chip inline-flex items-center focus-within:outline">
-          {d.poster ? "Change poster" : "+ Add poster"}
+          {d.poster ? "Change cover photo" : "+ Add cover photo"}
           <input
             aria-label="Workshop poster (optional)"
             className="sr-only"
@@ -338,20 +343,26 @@ function Create({source}:{source?:Workshop}) {
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
+              e.target.value = "";
               wait(true);
               say("");
               try {
                 const poster = await resize(file);
                 set((old) => ({ ...old, poster }));
               } catch {
-                say("Try a smaller JPEG or PNG.");
-                set((old) => ({ ...old, poster: "" }));
+                say("Try a smaller JPEG, PNG or WebP photo.");
               } finally {
                 wait(false);
               }
             }}
           />
         </label>
+        {d.poster && (
+          <button type="button" className="ml-3 underline" onClick={() => set({ ...d, poster: "" })}>
+            Remove photo
+          </button>
+        )}
+        <p className="text-sm text-text-secondary">Use a landscape photo. Keep faces near the top and leave space for the title below.</p>
         {heading("01", "Workshop details")}
         {field("title")}
         {field("category")}
@@ -528,18 +539,6 @@ function Create({source}:{source?:Workshop}) {
     </form>
   );
 }
-function Poster({ data }: { data: string }) {
-  return (
-    <Image
-      unoptimized
-      width={800}
-      height={800}
-      className="rounded-3xl w-full h-auto max-h-[77svh] object-contain"
-      src={"data:image/jpeg;base64," + data}
-      alt="Workshop poster"
-    />
-  );
-}
 function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
   const [showDetails,showDetailsTab]=useState(false);
   const [copy,duplicate]=useState(false);
@@ -713,7 +712,6 @@ function Detail({ id,slot }: { id: string;slot:HTMLDivElement|null }) {
             <WorkshopPass w={w} pass={ticket} />
           ) : (
             <>
-              {w.poster && <Poster data={w.poster} />}
               <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
               {(w.guide?.bio||w.guide?.instagram||w.hostPhoto)&&<Instructor w={w}/>}
               <Schedule w={w} />
@@ -1008,7 +1006,6 @@ function Invite({ w,slot }: { w: Workshop;slot:HTMLDivElement|null }) {
       ((w.testPayment || w.livePayment) && Date.parse(w.startsAt) - now > 30 * 60000));
   return (
     <article className="space-y-5">
-      {w.poster && <Poster data={w.poster} />}
       <Cover {...w} compactHost={!!(w.guide?.bio||w.guide?.instagram||w.hostPhoto)} />
       {(w.guide?.bio||w.guide?.instagram||w.hostPhoto)&&<Instructor w={w}/>}
               <Schedule w={w} />
@@ -1109,7 +1106,7 @@ function WorkshopPass({
           className="button-primary"
           target="_blank"
           rel="noopener noreferrer"
-          href={directions(w.venue)}
+          href={directions(w.venue,w.guide)}
         >
           Get directions
         </a>

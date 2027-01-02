@@ -4,6 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
+    coverExample:false,guide:undefined as Record<string,string>|undefined,
     includePast:false,delayed:false,
     board:false,replies:0,polls:0,
     insights:false,feedback:false,track:false,visitor:'',conversion:'',
@@ -153,6 +154,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         return send({ok:true});
       }
       const item = {
+        guide: state.guide,
         feedbackWindow:state.board?'scheduled':undefined,
         insights:state.insights,feedbackStatus:state.feedback?'ready':undefined,trackVisit:state.track&&!state.joined,
         ...(state.recovery?{guide:{bio:'Dance instructor',bring:'Water bottle',instagram:'openbee_'},passEmail:'sent',preferences:{mobile:'+919123456789',editable:true,futureWhatsapp:true}}:{}),
@@ -162,9 +164,9 @@ async function setup(page: Page, role = "student", enabled = true) {
         contactAllowed:role==='student' && !state.joined,
         publicLink: state.publicLink,
         id,
-        title: "Jazz basics",
-        category: "Dance",
-        level: "Beginner",
+        title: state.coverExample ? "2027 Naa Ready" : "Jazz basics",
+        category: state.coverExample ? "Filmy" : "Dance",
+        level: state.coverExample ? "Open style" : "Beginner",
         description: "Bring water",
         fee: state.paid ? 499 : 0,
         livePayment:state.live,
@@ -310,6 +312,12 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
     await page.getByLabel(name).fill(v);
   await expect(page.getByText(/before you publish/i)).toBeVisible();
   await expect(page.getByText('8 spots · Free')).toBeVisible();
+  await page.getByText(/Song, map & instructor/).click();
+  await page.getByLabel("YouTube song link").fill("https://youtu.be.example.org/szvt1vD0Uug");
+  await click(page, "Publish workshop");
+  await expect(page.getByText("Check the YouTube song link.")).toBeVisible();
+  await page.getByLabel("YouTube song link").fill("https://www.youtube.com/watch?v=szvt1vD0Uug&si=test");
+  await page.getByLabel("Song title and film").fill("Naa Ready · Leo");
   expect(state.writes).toEqual([]);
   await click(page, "Publish workshop");
   try {
@@ -320,6 +328,7 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
   }
   await expect(page.getByText(/asha@example.test/)).toBeVisible();
   expect(state.publication).toMatchObject({
+    guide: {songUrl:"https://youtu.be/szvt1vD0Uug",songTitle:"Naa Ready · Leo"},
     venue: "Community Hall",
     fee: 0,
     capacity: 8,
@@ -786,6 +795,8 @@ test("review a free edit before submitting shared IST and revision", async ({
   state.tools = true;
   await page.goto(detail);
   await click(page, "Edit workshop");
+  await page.getByText(/Song, map & instructor/).click();
+  await page.getByLabel("YouTube song link").fill("https://youtu.be/szvt1vD0Uug");
   await page
     .getByLabel("Workshop title", { exact: true })
     .fill("New jazz workshop");
@@ -795,6 +806,7 @@ test("review a free edit before submitting shared IST and revision", async ({
   await expect(page.getByText(/Workshop updated/)).toBeVisible();
   expect(state.publication).toMatchObject({
     title: "New jazz workshop",
+    guide: {songUrl:"https://youtu.be/szvt1vD0Uug"},
     startsAt: "2035-01-10T11:30:00.000Z",
     revision: 0,
   });
@@ -1644,4 +1656,64 @@ test("closed paid registration does not show self-service refund or an active pa
   await expect(page.getByText("Previous registration closed")).toBeVisible();
   await expect(page.getByText(/refund|cancel|withdraw|Your workshop pass/i)).toHaveCount(0);
   expect(s.writes).toEqual([]);
+});
+
+test("map and song links stay compact on invitations and registrations", async ({page})=>{
+  const state=await setup(page);
+  state.publicLink=true;
+  state.guide={mapUrl:"https://maps.app.goo.gl/7HmG4we3igPQDk3n9",mapEmbedUrl:"https://www.google.com/maps/embed?pb=!1m18!2sFoxFire",songTitle:"Naa Ready · Leo",songUrl:"https://youtu.be/szvt1vD0Uug"};
+  await page.route("https://www.google.com/maps/embed**",r=>r.fulfill({body:"Map"}));
+  await page.goto(detail);
+  await expect(page.getByText("Community Hall",{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Community Hall"})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/Naa Ready/})).toHaveAttribute("href",state.guide.songUrl);
+  const map=page.locator("iframe[title='Map of Community Hall']");
+  await expect(map).toHaveAttribute("src",state.guide.mapEmbedUrl);
+  const box=await map.boundingBox();
+  expect(box!.width).toBeGreaterThan(box!.height*2);
+  state.joined=state.passEnabled=true;
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Get directions"})).toHaveAttribute("href",state.guide.mapUrl);
+  await expect(map).toHaveCount(0);
+});
+test("untrusted map and song targets never render", async({page})=>{
+  const state=await setup(page,"");
+  state.publicLink=true;
+  state.guide={songUrl:"javascript:alert(1)",mapEmbedUrl:"https://www.google.com.evil.example/maps/embed?pb=!xyz",mapUrl:"https://evil.example/"};
+  await page.goto(detail);
+  await expect(page.getByRole("link",{name:"Community Hall"})).toHaveAttribute("href",/maps\/dir/);
+  await expect(page.getByText("Workshop song")).toHaveCount(0);
+  await expect(page.locator("iframe[title^='Map of']")).toHaveCount(0);
+});
+
+test("host can preview, replace and remove a photo cover", async ({page})=>{
+  const state=await setup(page,"instructor");
+  await page.goto("/workshops");
+  await click(page,"Host a workshop");
+  await page.getByLabel("Workshop title",{exact:true}).fill("2027 Naa Ready");
+  const picker=page.getByLabel("Workshop poster (optional)");
+  await picker.setInputFiles("tests/workshop-pass.png");
+  await expect(page.locator(".workshop-photo img")).toBeVisible();
+  await expect(page.locator(".workshop-photo h2")).toHaveText("2027 Naa Ready");
+  await picker.setInputFiles({name:"bad.png",mimeType:"image/png",buffer:Buffer.from("invalid")});
+  await expect(page.locator("form").getByRole("alert")).toContainText("Try a smaller");
+  await expect(page.locator(".workshop-photo img")).toBeVisible();
+  await click(page,"Remove photo");
+  await expect(page.locator(".workshop-photo")).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+test("photo overlay keeps the style and title on separate single lines",async({page})=>{
+  const state=await setup(page,"");
+  state.coverExample=state.publicLink=true;
+  state.poster=await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg").split(",")[1]);
+  await page.goto(detail);
+  const cover=page.locator(".workshop-photo");
+  await expect(cover.locator("p")).toHaveText("Filmy · Open style");
+  await expect(cover.locator("h1")).toHaveText("2027 Naa Ready");
+  for (const width of [320,390,1280]) {
+    await page.setViewportSize({width,height:800});
+    for (const sel of ["p","h1"]) {
+      expect(await cover.locator(sel).evaluate(e=>e.clientHeight<=parseFloat(getComputedStyle(e).lineHeight)+1 && e.scrollWidth<=e.clientWidth)).toBe(true);
+    }
+  }
 });

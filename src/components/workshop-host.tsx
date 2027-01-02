@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { GuideForm } from "./workshop-extras";
 import { Metrics } from "./workshop-insights";
 import { t } from "@/styles/tokens";
 import { apiRequest } from "@/lib/api/client";
@@ -181,6 +182,7 @@ export function HostTools({
                   )}
                 </label>
               ))}
+              {!h.reviewing && <GuideForm guide={h.guide} set={h.setGuide}/>}
               {h.reviewing && (
                 <p>
                   These changes will be public. Email updates depend on delivery

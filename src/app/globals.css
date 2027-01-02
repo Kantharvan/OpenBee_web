@@ -1530,6 +1530,32 @@ a.workshop-entry:hover {
   background: linear-gradient(145deg, #281f1a, #824628);
 }
 
+.workshop-photo {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  isolation: isolate;
+  min-height: clamp(190px, 56vw, 310px);
+  border-radius: 24px;
+  overflow: hidden;
+  background: #271913;
+  color: white;
+  padding: clamp(16px, 5vw, 28px);
+  overflow-wrap: anywhere;
+}
+.workshop-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 24%, rgb(10 5 2 / 20%) 46%, rgb(10 5 2 / 92%) 100%);
+  z-index: -1;
+}
+.workshop-photo img { z-index: -2; }
+.workshop-photo > div { text-shadow: 0 1px 5px #0009; }
+.workshop-photo :is(h1,h2) {
+  font-size: clamp(1.65rem, 8.4vw, 3rem);
+  line-height: 1.09;
+}
 .workshop-cover {
   position: relative;
   display: flex;
